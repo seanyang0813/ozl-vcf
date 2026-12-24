@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["*"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range", "Content-Type", "Accept"],
+    "ExposeHeaders": ["Content-Range", "Content-Length", "Accept-Ranges"],
+    "MaxAgeSeconds": 86400
+  }
+]

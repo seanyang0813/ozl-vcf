@@ -1,0 +1,25 @@
+# Large genomic datasets & packed binaries (reproducible via README / benchmark scripts)
+data/
+third_party/
+
+# Native & WASM build directories (keep prebuilt packages/ozl-vcf/wasm/ozl_dec.{js,wasm})
+packer/build*/
+wasm/build*/
+*.tsbuildinfo
+
+# Node dependencies & build outputs
+node_modules/
+web/node_modules/
+packages/ozl-vcf/node_modules/
+web/dist/
+packages/ozl-vcf/dist/
+
+# Cloud Run staging & local runtime files
+cloudrun-deploy/
+.firebaserc
+*.tmp
+*.log
+
+# Recorded videos (kept locally / in releases)
+demo/*.mp4
+demo/*.webm

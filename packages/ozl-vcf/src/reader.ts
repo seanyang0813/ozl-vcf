@@ -1,0 +1,825 @@
+import { getBloomShardIndex, probeAllChunkBlooms, probeBloomShard } from './bloom.js';
+import {
+  coalesceCrossChunkRanges,
+  decodeStream0Pos,
+  decodeStream1Alleles,
+  decodeStream2QualFilter,
+  decodeStream3Af,
+  decodeStream4Ids,
+  decodeStream6Info,
+  decodeStream7GtExceptionsAndFormat,
+  matchRsIdInField,
+  reconstructVariantGtStrings,
+  StreamReadItem,
+  unpackGenotypeRow,
+} from './streams.js';
+import {
+  ChunkIndexEntry,
+  GenomicRegion,
+  OzlVcfHeader,
+  OzlVcfOpenOptions,
+  PlannerTelemetry,
+  QueryTelemetry,
+  STREAM_NAME_TO_INDEX,
+  StreamName,
+  VariantColumnarBatch,
+  VariantRecord,
+} from './types.js';
+import { getSharedDecoder, OzlWasmDecoder } from './wasm.js';
+
+const MAGIC_V1 = 'OZLVCF01';
+const MAGIC_V2 = 'OZLVCF02';
+const FLAG_BLOOM_COMPRESSED = 1 << 0;
+const CHUNK_INDEX_ENTRY_BYTES_V1 = 84;
+const CHUNK_INDEX_ENTRY_BYTES_V2 = 108;
+const textDecoder = new TextDecoder('utf-8');
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+export class OzlVcfReader {
+  readonly url: string;
+  readonly version: 1 | 2;
+  readonly header: OzlVcfHeader;
+  readonly flags: number;
+  readonly chunks: ChunkIndexEntry[];
+  readonly fileSize: number;
+
+  private readonly fetchFn: typeof globalThis.fetch;
+  private readonly cacheMode: RequestCache;
+  private readonly decoder: OzlWasmDecoder;
+  private readonly maxCachedFrames: number;
+  private bloomRawV1: Uint8Array | null = null;
+  private bloomShardCache = new Map<number, Uint8Array>();
+  // LRU cache of decompressed stream frames keyed by `${chunkIndex}:${streamIndex}`
+  private frameCache = new Map<string, Uint8Array>();
+
+  private constructor(
+    url: string,
+    version: 1 | 2,
+    header: OzlVcfHeader,
+    flags: number,
+    chunks: ChunkIndexEntry[],
+    fileSize: number,
+    fetchFn: typeof globalThis.fetch,
+    cacheMode: RequestCache,
+    decoder: OzlWasmDecoder,
+    maxCachedFrames: number
+  ) {
+    this.url = url;
+    this.version = version;
+    this.header = header;
+    this.flags = flags;
+    this.chunks = chunks;
+    this.fileSize = fileSize;
+    this.fetchFn = fetchFn;
+    this.cacheMode = cacheMode;
+    this.decoder = decoder;
+    this.maxCachedFrames = maxCachedFrames;
+  }
+
+  static async open(
+    url: string,
+    options: OzlVcfOpenOptions = {}
+  ): Promise<OzlVcfReader> {
+    const fetchFn = options.fetch ?? globalThis.fetch.bind(globalThis);
+    const cacheMode: RequestCache = options.cacheMode ?? 'no-store';
+    const decoderPromise = getSharedDecoder(options.wasmUrl);
+
+    const initRes = await fetchFn(url, {
+      headers: { Range: 'bytes=0-65535' },
+      cache: cacheMode,
+    });
+    if (!initRes.ok && initRes.status !== 206) {
+      throw new Error(`HTTP ${initRes.status} opening ${url}`);
+    }
+    let fileSize = 0;
+    const contentRange = initRes.headers.get('content-range');
+    if (contentRange) {
+      const slash = contentRange.lastIndexOf('/');
+      if (slash !== -1) {
+        fileSize = parseInt(contentRange.slice(slash + 1), 10) || 0;
+      }
+    }
+    const initBuf = new Uint8Array(await initRes.arrayBuffer());
+    if (fileSize === 0) fileSize = initBuf.byteLength;
+
+    if (initBuf.byteLength < 16) {
+      throw new Error('File too small to be a valid .vcf.ozl container');
+    }
+    const magic = textDecoder.decode(initBuf.subarray(0, 8));
+    if (magic !== MAGIC_V1 && magic !== MAGIC_V2) {
+      throw new Error(`Invalid .vcf.ozl magic: "${magic}"`);
+    }
+    const dv = new DataView(initBuf.buffer, initBuf.byteOffset, 16);
+    const version = dv.getUint16(8, true);
+    if (version !== 1 && version !== 2) {
+      throw new Error(`Unsupported .vcf.ozl version: ${version}`);
+    }
+    const flags = dv.getUint16(10, true);
+    const headerLen = dv.getUint32(12, true);
+
+    let headerBytes: Uint8Array;
+    if (16 + headerLen <= initBuf.byteLength) {
+      headerBytes = initBuf.subarray(16, 16 + headerLen);
+    } else {
+      const hdrRes = await fetchFn(url, {
+        headers: { Range: `bytes=16-${16 + headerLen - 1}` },
+        cache: cacheMode,
+      });
+      if (!hdrRes.ok && hdrRes.status !== 206) {
+        throw new Error(`HTTP ${hdrRes.status} reading header of ${url}`);
+      }
+      headerBytes = new Uint8Array(await hdrRes.arrayBuffer());
+    }
+
+    const header = JSON.parse(textDecoder.decode(headerBytes)) as OzlVcfHeader;
+
+    const idxStart = header.index_offset;
+    const idxEnd = idxStart + header.index_len - 1;
+    const idxRes = await fetchFn(url, {
+      headers: { Range: `bytes=${idxStart}-${idxEnd}` },
+      cache: cacheMode,
+    });
+    if (!idxRes.ok && idxRes.status !== 206) {
+      throw new Error(`HTTP ${idxRes.status} reading chunk index of ${url}`);
+    }
+    const idxBuf = new Uint8Array(await idxRes.arrayBuffer());
+    const idxView = new DataView(idxBuf.buffer, idxBuf.byteOffset, idxBuf.byteLength);
+
+    const numStreams = version === 2 ? 8 : 6;
+    const entryBytes = version === 2 ? CHUNK_INDEX_ENTRY_BYTES_V2 : CHUNK_INDEX_ENTRY_BYTES_V1;
+    const chunks: ChunkIndexEntry[] = new Array(header.num_chunks);
+
+    for (let i = 0; i < header.num_chunks; i++) {
+      const base = i * entryBytes;
+      const startPos = idxView.getUint32(base, true);
+      const endPos = idxView.getUint32(base + 4, true);
+      const numVariants = idxView.getUint32(base + 8, true);
+      const streamOffsets = new Array<number>(numStreams);
+      const streamLengths = new Array<number>(numStreams);
+      for (let s = 0; s < numStreams; s++) {
+        streamOffsets[s] = Number(idxView.getBigUint64(base + 12 + s * 8, true));
+      }
+      const lenBase = base + 12 + numStreams * 8;
+      for (let s = 0; s < numStreams; s++) {
+        streamLengths[s] = idxView.getUint32(lenBase + s * 4, true);
+      }
+      chunks[i] = {
+        chunkIndex: i,
+        startPos,
+        endPos,
+        numVariants,
+        streamOffsets,
+        streamLengths,
+      };
+    }
+
+    const decoder = await decoderPromise;
+    return new OzlVcfReader(
+      url,
+      version as 1 | 2,
+      header,
+      flags,
+      chunks,
+      fileSize,
+      fetchFn,
+      cacheMode,
+      decoder,
+      options.maxCachedChunks ?? 256
+    );
+  }
+
+  clearCache(): void {
+    this.frameCache.clear();
+  }
+
+  private cacheGet(chunkIndex: number, streamIndex: number): Uint8Array | undefined {
+    const key = `${chunkIndex}:${streamIndex}`;
+    const val = this.frameCache.get(key);
+    if (val !== undefined) {
+      this.frameCache.delete(key);
+      this.frameCache.set(key, val);
+    }
+    return val;
+  }
+
+  private cacheSet(chunkIndex: number, streamIndex: number, val: Uint8Array): void {
+    if (this.maxCachedFrames <= 0) return;
+    const key = `${chunkIndex}:${streamIndex}`;
+    if (this.frameCache.has(key)) this.frameCache.delete(key);
+    this.frameCache.set(key, val);
+    while (this.frameCache.size > this.maxCachedFrames) {
+      const oldest = this.frameCache.keys().next().value;
+      if (oldest !== undefined) this.frameCache.delete(oldest);
+      else break;
+    }
+  }
+
+  private async fetchRange(
+    start: number,
+    endExclusive: number,
+    telemetry: QueryTelemetry
+  ): Promise<Uint8Array> {
+    const t0 = nowMs();
+    const res = await this.fetchFn(this.url, {
+      headers: { Range: `bytes=${start}-${endExclusive - 1}` },
+      cache: this.cacheMode,
+    });
+    if (!res.ok && res.status !== 206) {
+      throw new Error(`HTTP ${res.status} fetching range ${start}-${endExclusive - 1}`);
+    }
+    const buf = new Uint8Array(await res.arrayBuffer());
+    telemetry.fetchMs += nowMs() - t0;
+    telemetry.httpRequests += 1;
+    telemetry.bytesTransferred += buf.byteLength;
+    return buf;
+  }
+
+  /**
+   * Core Query Planner primitive:
+   * Deduplicates (chunk, stream) reads, checks LRU cache, coalesces adjacent/near-adjacent
+   * spans ACROSS CHUNKS (1 Range request for multi-Mb scans in v0.2 section-major layout!),
+   * fetches with bounded concurrency (6), and decompresses frames in WASM.
+   */
+  private async fetchStreamsPlanned(
+    chunkIndices: number[],
+    streamIndices: number[],
+    telemetry: QueryTelemetry,
+    options?: { bypassCache?: boolean; maxGapBytes?: number }
+  ): Promise<{
+    frames: Map<string, Uint8Array>;
+    cacheHits: number;
+    coalescedRequests: number;
+  }> {
+    const bypass = options?.bypassCache ?? false;
+    const maxGapBytes = options?.maxGapBytes ?? 16384;
+    const frames = new Map<string, Uint8Array>();
+    const missing: StreamReadItem[] = [];
+    let cacheHits = 0;
+
+    const uniqueChunks = Array.from(new Set(chunkIndices)).sort((a, b) => a - b);
+    const uniqueStreams = Array.from(new Set(streamIndices)).sort((a, b) => a - b);
+
+    for (const cIdx of uniqueChunks) {
+      const chunk = this.chunks[cIdx];
+      for (const sIdx of uniqueStreams) {
+        if (sIdx >= chunk.streamLengths.length) continue;
+        const len = chunk.streamLengths[sIdx];
+        const key = `${cIdx}:${sIdx}`;
+        if (len === 0) {
+          frames.set(key, new Uint8Array(0));
+          continue;
+        }
+        if (!bypass) {
+          const cached = this.cacheGet(cIdx, sIdx);
+          if (cached !== undefined) {
+            frames.set(key, cached);
+            cacheHits++;
+            continue;
+          }
+        }
+        missing.push({
+          chunkIndex: cIdx,
+          streamIndex: sIdx,
+          offset: chunk.streamOffsets[sIdx],
+          length: len,
+        });
+      }
+    }
+
+    if (missing.length === 0) {
+      return { frames, cacheHits, coalescedRequests: 0 };
+    }
+
+    const coalesced = coalesceCrossChunkRanges(missing, maxGapBytes);
+    const tFetchWall0 = nowMs();
+    const buffers = new Array<Uint8Array>(coalesced.length);
+    let nextIdx = 0;
+    const concurrency = Math.min(6, coalesced.length);
+    await Promise.all(
+      Array.from({ length: concurrency }, async () => {
+        while (true) {
+          const idx = nextIdx++;
+          if (idx >= coalesced.length) break;
+          const r = coalesced[idx];
+          const localTel: QueryTelemetry = {
+            bytesTransferred: 0,
+            httpRequests: 0,
+            fetchMs: 0,
+            decodeMs: 0,
+          };
+          buffers[idx] = await this.fetchRange(r.start, r.end, localTel);
+          telemetry.bytesTransferred += localTel.bytesTransferred;
+          telemetry.httpRequests += localTel.httpRequests;
+        }
+      })
+    );
+    telemetry.fetchMs += nowMs() - tFetchWall0;
+
+    const tDec0 = nowMs();
+    for (let i = 0; i < coalesced.length; i++) {
+      const range = coalesced[i];
+      const buf = buffers[i];
+      for (const item of range.items) {
+        const relOff = item.offset - range.start;
+        const dec = this.decoder.decompressFrame(
+          buf.subarray(relOff, relOff + item.length)
+        );
+        const key = `${item.chunkIndex}:${item.streamIndex}`;
+        frames.set(key, dec);
+        if (!bypass) {
+          this.cacheSet(item.chunkIndex, item.streamIndex, dec);
+        }
+      }
+    }
+    telemetry.decodeMs += nowMs() - tDec0;
+
+    return { frames, cacheHits, coalescedRequests: coalesced.length };
+  }
+
+  private findOverlappingChunks(start: number, end: number): ChunkIndexEntry[] {
+    const n = this.chunks.length;
+    if (n === 0 || end < start) return [];
+
+    let lo = 0;
+    let hi = n;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.chunks[mid].endPos < start) lo = mid + 1;
+      else hi = mid;
+    }
+
+    const result: ChunkIndexEntry[] = [];
+    for (let i = lo; i < n; i++) {
+      if (this.chunks[i].startPos > end) break;
+      result.push(this.chunks[i]);
+    }
+    return result;
+  }
+
+  async queryRegion(
+    start: number,
+    end: number,
+    streams: StreamName[] = ['pos', 'alleles', 'qual', 'af'],
+    options?: { bypassCache?: boolean; exactGtStrings?: boolean }
+  ): Promise<{ variants: VariantColumnarBatch; telemetry: QueryTelemetry }> {
+    const { variants, telemetry } = await this.queryRegions(
+      [{ start, end }],
+      streams,
+      options
+    );
+    return { variants, telemetry };
+  }
+
+  /**
+   * Multi-Region Query Planner:
+   * Accepts N genomic regions (e.g. 100 exons/genes), deduplicates overlapping chunks,
+   * coalesces adjacent byte spans across chunks, reuses cached frames, and returns
+   * sorted variants matching any region.
+   */
+  async queryRegions(
+    regions: GenomicRegion[],
+    streams: StreamName[] = ['pos', 'alleles', 'qual', 'af'],
+    options?: { bypassCache?: boolean; exactGtStrings?: boolean }
+  ): Promise<{ variants: VariantColumnarBatch; telemetry: PlannerTelemetry }> {
+    const telemetry: PlannerTelemetry = {
+      bytesTransferred: 0,
+      httpRequests: 0,
+      fetchMs: 0,
+      decodeMs: 0,
+      regionsRequested: regions.length,
+      uniqueChunks: 0,
+      coalescedRequests: 0,
+      cacheHits: 0,
+    };
+
+    if (regions.length === 0) {
+      return {
+        variants: { contig: this.header.contig, count: 0, pos: new Uint32Array(0) },
+        telemetry,
+      };
+    }
+
+    // Merge overlapping/adjacent query intervals so each variant is emitted once in order
+    const sortedRegions = regions
+      .filter((r) => r.end >= r.start)
+      .sort((a, b) => a.start - b.start);
+    const mergedRegions: GenomicRegion[] = [];
+    for (const r of sortedRegions) {
+      const prev = mergedRegions[mergedRegions.length - 1];
+      if (prev && r.start <= prev.end + 1) {
+        if (r.end > prev.end) prev.end = r.end;
+      } else {
+        mergedRegions.push({ start: r.start, end: r.end });
+      }
+    }
+
+    // Map each overlapping chunk to the list of sub-regions that touch it
+    const chunkToRegions = new Map<number, GenomicRegion[]>();
+    for (const reg of mergedRegions) {
+      const overlapping = this.findOverlappingChunks(reg.start, reg.end);
+      for (const ch of overlapping) {
+        let list = chunkToRegions.get(ch.chunkIndex);
+        if (!list) {
+          list = [];
+          chunkToRegions.set(ch.chunkIndex, list);
+        }
+        list.push(reg);
+      }
+    }
+
+    const uniqueChunkIndices = Array.from(chunkToRegions.keys()).sort((a, b) => a - b);
+    telemetry.uniqueChunks = uniqueChunkIndices.length;
+
+    if (uniqueChunkIndices.length === 0) {
+      return {
+        variants: { contig: this.header.contig, count: 0, pos: new Uint32Array(0) },
+        telemetry,
+      };
+    }
+
+    const reqSet = new Set<StreamName>(streams);
+    reqSet.add('pos');
+    const wantGt = reqSet.has('gt');
+    const wantExactGt = wantGt && (options?.exactGtStrings ?? false) && this.version === 2;
+    if (wantExactGt) {
+      reqSet.add('gt_exc');
+    }
+    const streamIndices = Array.from(reqSet)
+      .map((s) => STREAM_NAME_TO_INDEX[s])
+      .filter((idx) => (this.version === 2 ? idx < 8 : idx < 6));
+
+    const planned = await this.fetchStreamsPlanned(uniqueChunkIndices, streamIndices, telemetry, {
+      bypassCache: options?.bypassCache,
+      maxGapBytes: 16384,
+    });
+    telemetry.cacheHits = planned.cacheHits;
+    telemetry.coalescedRequests = planned.coalescedRequests;
+
+    const tDec0 = nowMs();
+    const posOut: number[] = [];
+    const refOut: string[] = [];
+    const altOut: string[] = [];
+    const acOut: number[] = [];
+    const qualOut: number[] = [];
+    const filterPassOut: number[] = [];
+    const filterOut: string[] = [];
+    const afOut: number[] = [];
+    const idOut: string[] = [];
+    const infoOut: string[] = [];
+    const gtPackedSlices: Uint8Array[] = [];
+    const gtStringsOut: string[][] = [];
+    const formatOut: string[] = [];
+    const extraFormatOut: string[] = [];
+
+    const wantAlleles = reqSet.has('alleles');
+    const wantQual = reqSet.has('qual');
+    const wantAf = reqSet.has('af');
+    const wantId = reqSet.has('id');
+    const wantInfo = reqSet.has('info') && this.version === 2;
+    const gtRowBytes = this.header.gt_row_bytes;
+
+    for (const cIdx of uniqueChunkIndices) {
+      const chunk = this.chunks[cIdx];
+      const positions = decodeStream0Pos(planned.frames.get(`${cIdx}:0`)!, chunk.numVariants);
+      const regs = chunkToRegions.get(cIdx)!;
+
+      // Collect matching variant index spans within this chunk
+      const spans: Array<[number, number]> = [];
+      for (const reg of regs) {
+        let lo = 0;
+        let hi = chunk.numVariants;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (positions[mid] < reg.start) lo = mid + 1;
+          else hi = mid;
+        }
+        let hiIdx = lo;
+        hi = chunk.numVariants;
+        while (hiIdx < hi) {
+          const mid = (hiIdx + hi) >>> 1;
+          if (positions[mid] <= reg.end) hiIdx = mid + 1;
+          else hi = mid;
+        }
+        if (hiIdx > lo) spans.push([lo, hiIdx]);
+      }
+      if (spans.length === 0) continue;
+
+      const alleles = wantAlleles
+        ? decodeStream1Alleles(planned.frames.get(`${cIdx}:1`)!, chunk.numVariants)
+        : null;
+      const qf = wantQual
+        ? decodeStream2QualFilter(
+            planned.frames.get(`${cIdx}:2`)!,
+            chunk.numVariants,
+            this.header.filter_vocab
+          )
+        : null;
+      const afs = wantAf
+        ? decodeStream3Af(planned.frames.get(`${cIdx}:3`)!, chunk.numVariants)
+        : null;
+      const ids = wantId
+        ? decodeStream4Ids(planned.frames.get(`${cIdx}:4`)!, chunk.numVariants)
+        : null;
+      const infos = wantInfo
+        ? decodeStream6Info(planned.frames.get(`${cIdx}:6`)!, chunk.numVariants)
+        : null;
+      const gtPacked = wantGt ? planned.frames.get(`${cIdx}:5`)! : null;
+      const s7 = wantExactGt
+        ? decodeStream7GtExceptionsAndFormat(
+            planned.frames.get(`${cIdx}:7`) ?? new Uint8Array(0),
+            chunk.numVariants,
+            this.header.num_samples
+          )
+        : null;
+
+      for (const [lo, hi] of spans) {
+        for (let i = lo; i < hi; i++) {
+          posOut.push(positions[i]);
+          if (alleles) {
+            refOut.push(alleles.ref[i]);
+            altOut.push(alleles.alt[i]);
+            acOut.push(alleles.alleleCount[i]);
+          }
+          if (qf) {
+            qualOut.push(qf.qual[i]);
+            filterPassOut.push(qf.filterPass[i]);
+            filterOut.push(qf.filter[i]);
+          }
+          if (afs) afOut.push(afs[i]);
+          if (ids) idOut.push(ids[i]);
+          if (infos) infoOut.push(infos[i]);
+          if (wantExactGt && gtPacked && s7) {
+            const row = gtPacked.subarray(i * gtRowBytes, (i + 1) * gtRowBytes);
+            gtStringsOut.push(
+              reconstructVariantGtStrings(
+                row,
+                this.header.num_samples,
+                s7.defaultUnphased,
+                s7.exceptionsByVariant.get(i)
+              )
+            );
+            formatOut.push(s7.format ? s7.format[i] : 'GT');
+            extraFormatOut.push(s7.extraFormat ? s7.extraFormat[i] : '');
+          }
+        }
+        if (gtPacked) {
+          gtPackedSlices.push(gtPacked.subarray(lo * gtRowBytes, hi * gtRowBytes));
+        }
+      }
+    }
+
+    const totalCount = posOut.length;
+    const batch: VariantColumnarBatch = {
+      contig: this.header.contig,
+      count: totalCount,
+      pos: Uint32Array.from(posOut),
+    };
+    if (wantAlleles) {
+      batch.ref = refOut;
+      batch.alt = altOut;
+      batch.alleleCount = Uint8Array.from(acOut);
+    }
+    if (wantQual) {
+      batch.qual = Float32Array.from(qualOut);
+      batch.filterPass = Uint8Array.from(filterPassOut);
+      batch.filter = filterOut;
+    }
+    if (wantAf) batch.af = Float32Array.from(afOut);
+    if (wantId) batch.id = idOut;
+    if (wantInfo) batch.info = infoOut;
+    if (wantGt) {
+      const totalBytes = totalCount * gtRowBytes;
+      const gtPacked = new Uint8Array(totalBytes);
+      let off = 0;
+      for (const sl of gtPackedSlices) {
+        gtPacked.set(sl, off);
+        off += sl.length;
+      }
+      batch.gtPacked = gtPacked;
+    }
+    if (wantExactGt) {
+      batch.gtStrings = gtStringsOut;
+      batch.format = formatOut;
+      batch.extraFormat = extraFormatOut;
+    }
+
+    telemetry.decodeMs += nowMs() - tDec0;
+    return { variants: batch, telemetry };
+  }
+
+  private async probeCandidates(
+    rsid: string,
+    telemetry: QueryTelemetry
+  ): Promise<number[]> {
+    if (this.version === 2 && this.header.bloom_shards && this.header.bloom_shard_offsets) {
+      const shardIdx = getBloomShardIndex(rsid, this.header.bloom_shards);
+      let shardRaw = this.bloomShardCache.get(shardIdx);
+      if (!shardRaw) {
+        const off = this.header.bloom_shard_offsets[shardIdx];
+        const len = this.header.bloom_shard_lengths![shardIdx];
+        const comp = await this.fetchRange(off, off + len, telemetry);
+        const t0 = nowMs();
+        shardRaw =
+          (this.flags & FLAG_BLOOM_COMPRESSED) !== 0
+            ? this.decoder.decompressFrame(comp)
+            : comp;
+        telemetry.decodeMs += nowMs() - t0;
+        this.bloomShardCache.set(shardIdx, shardRaw);
+      }
+      const tProbe0 = nowMs();
+      const cands = probeBloomShard(
+        shardRaw,
+        this.header.num_chunks,
+        this.header.bloom_shards,
+        this.header.bloom_blocks_per_chunk_per_shard ?? 1,
+        rsid
+      );
+      telemetry.decodeMs += nowMs() - tProbe0;
+      return cands;
+    }
+
+    // v0.1 fallback
+    if (!this.bloomRawV1) {
+      const off = this.header.bloom_offset ?? 0;
+      const len = this.header.bloom_len ?? 0;
+      const rawOrComp = await this.fetchRange(off, off + len, telemetry);
+      const t0 = nowMs();
+      this.bloomRawV1 =
+        (this.flags & FLAG_BLOOM_COMPRESSED) !== 0
+          ? this.decoder.decompressFrame(rawOrComp)
+          : rawOrComp;
+      telemetry.decodeMs += nowMs() - t0;
+    }
+    const tProbe0 = nowMs();
+    const cands = probeAllChunkBlooms(
+      this.bloomRawV1,
+      this.header.num_chunks,
+      this.header.bloom_blocks_per_chunk ?? 1,
+      rsid
+    );
+    telemetry.decodeMs += nowMs() - tProbe0;
+    return cands;
+  }
+
+  async searchRsId(
+    rsid: string,
+    options?: { bypassCache?: boolean }
+  ): Promise<{ variant: VariantRecord | null; telemetry: QueryTelemetry }> {
+    const telemetry: QueryTelemetry = {
+      bytesTransferred: 0,
+      httpRequests: 0,
+      fetchMs: 0,
+      decodeMs: 0,
+    };
+
+    const candidates = await this.probeCandidates(rsid, telemetry);
+    if (candidates.length === 0) {
+      return { variant: null, telemetry };
+    }
+
+    // Fetch Stream 4 (ID) for candidate chunks (coalesced if adjacent)
+    const idPlanned = await this.fetchStreamsPlanned(candidates, [4], telemetry, {
+      bypassCache: options?.bypassCache,
+      maxGapBytes: 0,
+    });
+
+    let matchedChunk: ChunkIndexEntry | null = null;
+    let matchedIdx = -1;
+    let matchedIdStr = '';
+
+    const tScan0 = nowMs();
+    for (const cIdx of candidates) {
+      const chunk = this.chunks[cIdx];
+      const ids = decodeStream4Ids(idPlanned.frames.get(`${cIdx}:4`)!, chunk.numVariants);
+      for (let i = 0; i < ids.length; i++) {
+        if (matchRsIdInField(ids[i], rsid)) {
+          matchedChunk = chunk;
+          matchedIdx = i;
+          matchedIdStr = ids[i];
+          break;
+        }
+      }
+      if (matchedChunk) break;
+    }
+    telemetry.decodeMs += nowMs() - tScan0;
+
+    if (!matchedChunk || matchedIdx === -1) {
+      return { variant: null, telemetry };
+    }
+
+    // Fetch Section A (Streams 0..3) in 1 coalesced Range request for the matched chunk
+    const sitePlanned = await this.fetchStreamsPlanned([matchedChunk.chunkIndex], [0, 1, 2, 3], telemetry, {
+      bypassCache: options?.bypassCache,
+      maxGapBytes: 16384,
+    });
+
+    const tParse0 = nowMs();
+    const cIdx = matchedChunk.chunkIndex;
+    const posArr = decodeStream0Pos(sitePlanned.frames.get(`${cIdx}:0`)!, matchedChunk.numVariants);
+    const alleles = decodeStream1Alleles(sitePlanned.frames.get(`${cIdx}:1`)!, matchedChunk.numVariants);
+    const qf = decodeStream2QualFilter(
+      sitePlanned.frames.get(`${cIdx}:2`)!,
+      matchedChunk.numVariants,
+      this.header.filter_vocab
+    );
+    const afArr = decodeStream3Af(sitePlanned.frames.get(`${cIdx}:3`)!, matchedChunk.numVariants);
+    telemetry.decodeMs += nowMs() - tParse0;
+
+    return {
+      variant: {
+        contig: this.header.contig,
+        pos: posArr[matchedIdx],
+        id: matchedIdStr,
+        ref: alleles.ref[matchedIdx],
+        alt: alleles.alt[matchedIdx],
+        alleleCount: alleles.alleleCount[matchedIdx],
+        qual: qf.qual[matchedIdx],
+        filterPass: qf.filterPass[matchedIdx] === 1,
+        filter: qf.filter[matchedIdx],
+        af: afArr[matchedIdx],
+      },
+      telemetry,
+    };
+  }
+
+  async getGenotypes(
+    pos: number,
+    options?: { bypassCache?: boolean }
+  ): Promise<{
+    gt: Uint8Array;
+    gtStrings?: string[];
+    format?: string;
+    extraFormat?: string;
+    telemetry: QueryTelemetry;
+  }> {
+    const telemetry: QueryTelemetry = {
+      bytesTransferred: 0,
+      httpRequests: 0,
+      fetchMs: 0,
+      decodeMs: 0,
+    };
+
+    const overlapping = this.findOverlappingChunks(pos, pos);
+    if (overlapping.length === 0) {
+      return { gt: new Uint8Array(0), telemetry };
+    }
+
+    const gtRowBytes = this.header.gt_row_bytes;
+    const streamsToFetch = this.version === 2 ? [0, 5, 7] : [0, 5];
+
+    for (const chunk of overlapping) {
+      const planned = await this.fetchStreamsPlanned([chunk.chunkIndex], streamsToFetch, telemetry, {
+        bypassCache: options?.bypassCache,
+        maxGapBytes: 16384,
+      });
+
+      const t0 = nowMs();
+      const positions = decodeStream0Pos(planned.frames.get(`${chunk.chunkIndex}:0`)!, chunk.numVariants);
+      let lo = 0;
+      let hi = chunk.numVariants - 1;
+      let found = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (positions[mid] === pos) {
+          found = mid;
+          break;
+        } else if (positions[mid] < pos) {
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+
+      if (found !== -1) {
+        const gtPacked = planned.frames.get(`${chunk.chunkIndex}:5`)!;
+        const row = gtPacked.subarray(found * gtRowBytes, (found + 1) * gtRowBytes);
+        const unpacked = unpackGenotypeRow(row, this.header.num_samples);
+        let gtStrings: string[] | undefined;
+        let format: string | undefined;
+        let extraFormat: string | undefined;
+
+        if (this.version === 2) {
+          const s7Raw = planned.frames.get(`${chunk.chunkIndex}:7`) ?? new Uint8Array(0);
+          const s7 = decodeStream7GtExceptionsAndFormat(s7Raw, chunk.numVariants, this.header.num_samples);
+          gtStrings = reconstructVariantGtStrings(
+            row,
+            this.header.num_samples,
+            s7.defaultUnphased,
+            s7.exceptionsByVariant.get(found)
+          );
+          format = s7.format ? s7.format[found] : 'GT';
+          extraFormat = s7.extraFormat ? s7.extraFormat[found] : '';
+        }
+
+        telemetry.decodeMs += nowMs() - t0;
+        return { gt: unpacked, gtStrings, format, extraFormat, telemetry };
+      }
+      telemetry.decodeMs += nowMs() - t0;
+    }
+
+    return { gt: new Uint8Array(0), telemetry };
+  }
+}

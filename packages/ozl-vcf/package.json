@@ -1,0 +1,31 @@
+{
+  "name": "@ozl/vcf",
+  "version": "0.1.0",
+  "description": "Zero-backend seekable OpenZL VCF HTTP Range reader with WASM decompressor and rsID Bloom search",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./adapter": {
+      "types": "./dist/igv-jbrowse-adapter.d.ts",
+      "import": "./dist/igv-jbrowse-adapter.js"
+    },
+    "./wasm/ozl_dec.js": "./wasm/ozl_dec.js",
+    "./wasm/ozl_dec.wasm": "./wasm/ozl_dec.wasm"
+  },
+  "files": [
+    "dist",
+    "wasm"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node test/reader.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

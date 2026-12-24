@@ -1,0 +1,875 @@
+{
+  "generated_at": "2026-12-24T04:08:42Z",
+  "network_profiles": {
+    "broadband_15ms": {
+      "label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+      "latency": 15,
+      "downloadThroughput": 13107200,
+      "uploadThroughput": 2621440
+    },
+    "mobile_120ms": {
+      "label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+      "latency": 120,
+      "downloadThroughput": 1310720,
+      "uploadThroughput": 262144
+    }
+  },
+  "runs": [
+    {
+      "dataset": "1kgp3_chr22_100s",
+      "label": "1000G Phase 3 chr22 (100 samples)",
+      "samples": 100,
+      "network": "broadband_15ms",
+      "network_label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+      "workloads": {
+        "pan_1mb": {
+          "ozl": {
+            "count": 34028,
+            "scanned": 34028,
+            "bytesTransferred": 104775,
+            "httpRequests": 1,
+            "fetchMs": 27.90000000037253,
+            "decodeMs": 29.5,
+            "regionsRequested": 1,
+            "uniqueChunks": 12,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 57.69999999925494
+          },
+          "tabix": {
+            "count": 34028,
+            "scanned": 34029,
+            "bytesTransferred": 1286015,
+            "httpRequests": 1,
+            "fetchMs": 133.39999999850988,
+            "decodeMs": 135.60000000149012,
+            "wallMs": 269
+          }
+        },
+        "rare_triage_5mb": {
+          "ozl": {
+            "count": 92158,
+            "scanned": 146351,
+            "bytesTransferred": 410894,
+            "httpRequests": 1,
+            "fetchMs": 58.59999999962747,
+            "decodeMs": 22.100000001490116,
+            "regionsRequested": 1,
+            "uniqueChunks": 48,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 83.19999999925494
+          },
+          "tabix": {
+            "count": 92158,
+            "scanned": 146352,
+            "bytesTransferred": 4582030,
+            "httpRequests": 1,
+            "fetchMs": 423,
+            "decodeMs": 429.7000000011176,
+            "wallMs": 852.7000000011176
+          }
+        },
+        "full_gt_50kb": {
+          "ozl": {
+            "count": 1365,
+            "scanned": 1365,
+            "bytesTransferred": 21649,
+            "httpRequests": 2,
+            "fetchMs": 22.800000000745058,
+            "decodeMs": 1.299999998882413,
+            "regionsRequested": 1,
+            "uniqueChunks": 2,
+            "coalescedRequests": 2,
+            "cacheHits": 0,
+            "wallMs": 24.5
+          },
+          "tabix": {
+            "count": 1365,
+            "scanned": 1366,
+            "bytesTransferred": 60331,
+            "httpRequests": 1,
+            "fetchMs": 22.699999999254942,
+            "decodeMs": 7.000000001862645,
+            "wallMs": 29.700000001117587
+          }
+        },
+        "rsid_lookup": {
+          "rsid": "rs5746647",
+          "rsid_warm": "rs200965182",
+          "ozl_cold": {
+            "found": true,
+            "pos": 17057138,
+            "bytesTransferred": 186430,
+            "httpRequests": 4,
+            "fetchMs": 74.29999999888241,
+            "decodeMs": 5.700000001117587,
+            "wallMs": 80.70000000111759
+          },
+          "ozl_warm": {
+            "found": true,
+            "pos": 22061326,
+            "bytesTransferred": 21741,
+            "httpRequests": 2,
+            "fetchMs": 40.600000001490116,
+            "decodeMs": 2.599999999627471,
+            "wallMs": 43.5
+          },
+          "tabix_sidecar_cold": {
+            "found": true,
+            "pos": 17057138,
+            "bytesTransferred": 640061,
+            "httpRequests": 2,
+            "fetchMs": 94.09999999776483,
+            "decodeMs": 32.100000001490116,
+            "wallMs": 126.40000000037253
+          },
+          "tabix_sidecar_warm": {
+            "found": true,
+            "pos": 22061326,
+            "bytesTransferred": 34606,
+            "httpRequests": 1,
+            "fetchMs": 21.399999998509884,
+            "decodeMs": 1.1000000014901161,
+            "wallMs": 22.5
+          }
+        },
+        "batch_100_regions": {
+          "ozl": {
+            "count": 3472,
+            "bytesTransferred": 171349,
+            "httpRequests": 1,
+            "fetchMs": 34.80000000074506,
+            "decodeMs": 9.899999998509884,
+            "regionsRequested": 100,
+            "uniqueChunks": 20,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 44.90000000037253
+          },
+          "tabix": {
+            "count": 3472,
+            "bytesTransferred": 10430120,
+            "httpRequests": 97,
+            "fetchMs": 3520.5,
+            "decodeMs": 410.2999999988824,
+            "wallMs": 605.0999999996275
+          }
+        }
+      },
+      "cold_open_plus_pan1mb": {
+        "ozl_open_ms": 175.09999999962747,
+        "ozl_open_bytes": 104416,
+        "ozl_pan_ms": 64.5,
+        "ozl_total_cold_ms": 239.59999999962747,
+        "ozl_pan_bytes": 68311,
+        "ozl_pan_reqs": 1,
+        "tabix_open_ms": 80.5,
+        "tabix_pan_ms": 189.59999999962747,
+        "tabix_total_cold_ms": 270.09999999962747,
+        "tabix_pan_bytes": 854315,
+        "tabix_pan_reqs": 1
+      }
+    },
+    {
+      "dataset": "1kgp3_chr22_100s",
+      "label": "1000G Phase 3 chr22 (100 samples)",
+      "samples": 100,
+      "network": "mobile_120ms",
+      "network_label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+      "workloads": {
+        "pan_1mb": {
+          "ozl": {
+            "count": 34028,
+            "scanned": 34028,
+            "bytesTransferred": 104775,
+            "httpRequests": 1,
+            "fetchMs": 213.59999999962747,
+            "decodeMs": 21.59999999962747,
+            "regionsRequested": 1,
+            "uniqueChunks": 12,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 235.39999999850988
+          },
+          "tabix": {
+            "count": 34028,
+            "scanned": 34029,
+            "bytesTransferred": 1286015,
+            "httpRequests": 1,
+            "fetchMs": 1163,
+            "decodeMs": 115.60000000149012,
+            "wallMs": 1278.6000000014901
+          }
+        },
+        "rare_triage_5mb": {
+          "ozl": {
+            "count": 92158,
+            "scanned": 146351,
+            "bytesTransferred": 410894,
+            "httpRequests": 1,
+            "fetchMs": 456.40000000037253,
+            "decodeMs": 23.200000001117587,
+            "regionsRequested": 1,
+            "uniqueChunks": 48,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 483.69999999925494
+          },
+          "tabix": {
+            "count": 92158,
+            "scanned": 146352,
+            "bytesTransferred": 4582030,
+            "httpRequests": 1,
+            "fetchMs": 3804.7999999988824,
+            "decodeMs": 492.30000000074506,
+            "wallMs": 4297.199999999255
+          }
+        },
+        "full_gt_50kb": {
+          "ozl": {
+            "count": 1365,
+            "scanned": 1365,
+            "bytesTransferred": 21649,
+            "httpRequests": 2,
+            "fetchMs": 142,
+            "decodeMs": 1.6000000014901161,
+            "regionsRequested": 1,
+            "uniqueChunks": 2,
+            "coalescedRequests": 2,
+            "cacheHits": 0,
+            "wallMs": 143.80000000074506
+          },
+          "tabix": {
+            "count": 1365,
+            "scanned": 1366,
+            "bytesTransferred": 60331,
+            "httpRequests": 1,
+            "fetchMs": 172.89999999850988,
+            "decodeMs": 7.600000001490116,
+            "wallMs": 180.5
+          }
+        },
+        "rsid_lookup": {
+          "rsid": "rs5746647",
+          "rsid_warm": "rs200965182",
+          "ozl_cold": {
+            "found": true,
+            "pos": 17057138,
+            "bytesTransferred": 186430,
+            "httpRequests": 4,
+            "fetchMs": 525.6000000014901,
+            "decodeMs": 5.999999998137355,
+            "wallMs": 532.1000000014901
+          },
+          "ozl_warm": {
+            "found": true,
+            "pos": 22061326,
+            "bytesTransferred": 21741,
+            "httpRequests": 2,
+            "fetchMs": 266.30000000074506,
+            "decodeMs": 3.199999999254942,
+            "wallMs": 269.69999999925494
+          },
+          "tabix_sidecar_cold": {
+            "found": true,
+            "pos": 17057138,
+            "bytesTransferred": 640061,
+            "httpRequests": 2,
+            "fetchMs": 757.6000000014901,
+            "decodeMs": 28.499999998137355,
+            "wallMs": 786.3000000007451
+          },
+          "tabix_sidecar_warm": {
+            "found": true,
+            "pos": 22061326,
+            "bytesTransferred": 34606,
+            "httpRequests": 1,
+            "fetchMs": 151.2999999988824,
+            "decodeMs": 1.1000000014901161,
+            "wallMs": 152.40000000037253
+          }
+        },
+        "batch_100_regions": {
+          "ozl": {
+            "count": 3472,
+            "bytesTransferred": 171349,
+            "httpRequests": 1,
+            "fetchMs": 264.2999999988824,
+            "decodeMs": 5.900000000372529,
+            "regionsRequested": 100,
+            "uniqueChunks": 20,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 270.40000000037253
+          },
+          "tabix": {
+            "count": 3472,
+            "bytesTransferred": 10430120,
+            "httpRequests": 97,
+            "fetchMs": 26254.600000012666,
+            "decodeMs": 806.1999999973923,
+            "wallMs": 3827.800000000745
+          }
+        }
+      },
+      "cold_open_plus_pan1mb": {
+        "ozl_open_ms": 1454.2000000011176,
+        "ozl_open_bytes": 104416,
+        "ozl_pan_ms": 217.90000000037253,
+        "ozl_total_cold_ms": 1672.1000000014901,
+        "ozl_pan_bytes": 68311,
+        "ozl_pan_reqs": 1,
+        "tabix_open_ms": 455.7999999988824,
+        "tabix_pan_ms": 880.5,
+        "tabix_total_cold_ms": 1336.2999999988824,
+        "tabix_pan_bytes": 854315,
+        "tabix_pan_reqs": 1
+      }
+    },
+    {
+      "dataset": "1kgp3_chr17_2504s",
+      "label": "1000G Phase 3 chr17 (2,504 samples)",
+      "samples": 2504,
+      "network": "broadband_15ms",
+      "network_label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+      "workloads": {
+        "pan_1mb": {
+          "ozl": {
+            "count": 27691,
+            "scanned": 27691,
+            "bytesTransferred": 82956,
+            "httpRequests": 1,
+            "fetchMs": 26.699999999254942,
+            "decodeMs": 20.09999999962747,
+            "regionsRequested": 1,
+            "uniqueChunks": 10,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 47.09999999962747
+          },
+          "tabix": {
+            "count": 27691,
+            "scanned": 27691,
+            "bytesTransferred": 5322828,
+            "httpRequests": 2,
+            "fetchMs": 514,
+            "decodeMs": 1997.6000000014901,
+            "wallMs": 2511.60000000149
+          }
+        },
+        "rare_triage_5mb": {
+          "ozl": {
+            "count": 86705,
+            "scanned": 128764,
+            "bytesTransferred": 345779,
+            "httpRequests": 1,
+            "fetchMs": 49.29999999888241,
+            "decodeMs": 19.600000001490116,
+            "regionsRequested": 1,
+            "uniqueChunks": 42,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 71.09999999962747
+          },
+          "tabix": {
+            "count": 86705,
+            "scanned": 128765,
+            "bytesTransferred": 23148892,
+            "httpRequests": 5,
+            "fetchMs": 9003.60000000149,
+            "decodeMs": 1158.7999999988824,
+            "wallMs": 10162.400000000373
+          }
+        },
+        "full_gt_50kb": {
+          "ozl": {
+            "count": 1252,
+            "scanned": 1252,
+            "bytesTransferred": 79065,
+            "httpRequests": 2,
+            "fetchMs": 26.799999998882413,
+            "decodeMs": 3.700000001117587,
+            "regionsRequested": 1,
+            "uniqueChunks": 1,
+            "coalescedRequests": 2,
+            "cacheHits": 0,
+            "wallMs": 30.800000000745058
+          },
+          "tabix": {
+            "count": 1252,
+            "scanned": 1252,
+            "bytesTransferred": 393835,
+            "httpRequests": 1,
+            "fetchMs": 55.19999999925494,
+            "decodeMs": 34.40000000037253,
+            "wallMs": 89.70000000111759
+          }
+        },
+        "rsid_lookup": {
+          "rsid": "rs1799950",
+          "rsid_warm": "rs531230798",
+          "ozl_cold": {
+            "found": true,
+            "pos": 41246481,
+            "bytesTransferred": 340640,
+            "httpRequests": 3,
+            "fetchMs": 89.29999999888241,
+            "decodeMs": 6.300000000745058,
+            "wallMs": 96.30000000074506
+          },
+          "ozl_warm": {
+            "found": true,
+            "pos": 9493,
+            "bytesTransferred": 34798,
+            "httpRequests": 3,
+            "fetchMs": 42.30000000074506,
+            "decodeMs": 4.099999999627471,
+            "wallMs": 46.90000000037253
+          },
+          "tabix_sidecar_cold": {
+            "found": true,
+            "pos": 41246481,
+            "bytesTransferred": 1397070,
+            "httpRequests": 2,
+            "fetchMs": 231.60000000149012,
+            "decodeMs": 58.5,
+            "wallMs": 290.2000000011176
+          },
+          "tabix_sidecar_warm": {
+            "found": true,
+            "pos": 9493,
+            "bytesTransferred": 184497,
+            "httpRequests": 1,
+            "fetchMs": 35.100000001490116,
+            "decodeMs": 14.999999998137355,
+            "wallMs": 50.19999999925494
+          }
+        },
+        "batch_100_regions": {
+          "ozl": {
+            "count": 4265,
+            "bytesTransferred": 187804,
+            "httpRequests": 1,
+            "fetchMs": 35.29999999888241,
+            "decodeMs": 12.900000000372529,
+            "regionsRequested": 100,
+            "uniqueChunks": 23,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 48.29999999888241
+          },
+          "tabix": {
+            "count": 4265,
+            "bytesTransferred": 16916355,
+            "httpRequests": 115,
+            "fetchMs": 7505.0999999940395,
+            "decodeMs": 1209.0999999940395,
+            "wallMs": 1348.5
+          }
+        }
+      },
+      "cold_open_plus_pan1mb": {
+        "ozl_open_ms": 173.2000000011176,
+        "ozl_open_bytes": 147508,
+        "ozl_pan_ms": 73.59999999962747,
+        "ozl_total_cold_ms": 246.80000000074506,
+        "ozl_pan_bytes": 83188,
+        "ozl_pan_reqs": 1,
+        "tabix_open_ms": 85,
+        "tabix_pan_ms": 1246,
+        "tabix_total_cold_ms": 1331,
+        "tabix_pan_bytes": 5359283,
+        "tabix_pan_reqs": 2
+      }
+    },
+    {
+      "dataset": "1kgp3_chr17_2504s",
+      "label": "1000G Phase 3 chr17 (2,504 samples)",
+      "samples": 2504,
+      "network": "mobile_120ms",
+      "network_label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+      "workloads": {
+        "pan_1mb": {
+          "ozl": {
+            "count": 27691,
+            "scanned": 27691,
+            "bytesTransferred": 82956,
+            "httpRequests": 1,
+            "fetchMs": 189.19999999925494,
+            "decodeMs": 14.099999999627471,
+            "regionsRequested": 1,
+            "uniqueChunks": 10,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 203.5
+          },
+          "tabix": {
+            "count": 27691,
+            "scanned": 27691,
+            "bytesTransferred": 5322828,
+            "httpRequests": 2,
+            "fetchMs": 4497.799999998882,
+            "decodeMs": 719.8000000007451,
+            "wallMs": 5217.5999999996275
+          }
+        },
+        "rare_triage_5mb": {
+          "ozl": {
+            "count": 86705,
+            "scanned": 128764,
+            "bytesTransferred": 345779,
+            "httpRequests": 1,
+            "fetchMs": 399.59999999962747,
+            "decodeMs": 23.300000000745058,
+            "regionsRequested": 1,
+            "uniqueChunks": 42,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 424.7999999988824
+          },
+          "tabix": {
+            "count": 86705,
+            "scanned": 128765,
+            "bytesTransferred": 23148892,
+            "httpRequests": 5,
+            "fetchMs": 32057.400000000373,
+            "decodeMs": 0,
+            "wallMs": 21926.400000000373
+          }
+        },
+        "full_gt_50kb": {
+          "ozl": {
+            "count": 1252,
+            "scanned": 1252,
+            "bytesTransferred": 79065,
+            "httpRequests": 2,
+            "fetchMs": 190.30000000074506,
+            "decodeMs": 4.199999999254942,
+            "regionsRequested": 1,
+            "uniqueChunks": 1,
+            "coalescedRequests": 2,
+            "cacheHits": 0,
+            "wallMs": 194.69999999925494
+          },
+          "tabix": {
+            "count": 1252,
+            "scanned": 1252,
+            "bytesTransferred": 393835,
+            "httpRequests": 1,
+            "fetchMs": 435.69999999925494,
+            "decodeMs": 129.90000000223517,
+            "wallMs": 565.7000000011176
+          }
+        },
+        "rsid_lookup": {
+          "rsid": "rs1799950",
+          "rsid_warm": "rs531230798",
+          "ozl_cold": {
+            "found": true,
+            "pos": 41246481,
+            "bytesTransferred": 340640,
+            "httpRequests": 3,
+            "fetchMs": 637.2000000011176,
+            "decodeMs": 6,
+            "wallMs": 643.9000000003725
+          },
+          "ozl_warm": {
+            "found": true,
+            "pos": 9493,
+            "bytesTransferred": 34798,
+            "httpRequests": 3,
+            "fetchMs": 275.5,
+            "decodeMs": 2.800000000745058,
+            "wallMs": 278.7000000011176
+          },
+          "tabix_sidecar_cold": {
+            "found": true,
+            "pos": 41246481,
+            "bytesTransferred": 1397070,
+            "httpRequests": 2,
+            "fetchMs": 1381.0999999996275,
+            "decodeMs": 71.60000000149012,
+            "wallMs": 1452.9000000003725
+          },
+          "tabix_sidecar_warm": {
+            "found": true,
+            "pos": 9493,
+            "bytesTransferred": 184497,
+            "httpRequests": 1,
+            "fetchMs": 274.2000000011176,
+            "decodeMs": 14.699999999254942,
+            "wallMs": 289
+          }
+        },
+        "batch_100_regions": {
+          "ozl": {
+            "count": 4265,
+            "bytesTransferred": 187804,
+            "httpRequests": 1,
+            "fetchMs": 273.59999999962747,
+            "decodeMs": 9.600000001490116,
+            "regionsRequested": 100,
+            "uniqueChunks": 23,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 283.40000000037253
+          },
+          "tabix": {
+            "count": 4265,
+            "bytesTransferred": 16916355,
+            "httpRequests": 115,
+            "fetchMs": 75122.80000001192,
+            "decodeMs": 4301.600000005215,
+            "wallMs": 11817.599999999627
+          }
+        }
+      },
+      "cold_open_plus_pan1mb": {
+        "ozl_open_ms": 1495,
+        "ozl_open_bytes": 147508,
+        "ozl_pan_ms": 232.09999999962747,
+        "ozl_total_cold_ms": 1727.0999999996275,
+        "ozl_pan_bytes": 83188,
+        "ozl_pan_reqs": 1,
+        "tabix_open_ms": 507.69999999925494,
+        "tabix_pan_ms": 5241.5,
+        "tabix_total_cold_ms": 5749.199999999255,
+        "tabix_pan_bytes": 5359283,
+        "tabix_pan_reqs": 2
+      }
+    },
+    {
+      "dataset": "nygc30x_chr22_3202s",
+      "label": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+      "samples": 3202,
+      "network": "broadband_15ms",
+      "network_label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+      "workloads": {
+        "pan_1mb": {
+          "ozl": {
+            "count": 36658,
+            "scanned": 36658,
+            "bytesTransferred": 125878,
+            "httpRequests": 1,
+            "fetchMs": 30.200000001117587,
+            "decodeMs": 24.59999999962747,
+            "regionsRequested": 1,
+            "uniqueChunks": 13,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 55.09999999962747
+          },
+          "tabix": {
+            "count": 36658,
+            "scanned": 36660,
+            "bytesTransferred": 16942998,
+            "httpRequests": 5,
+            "fetchMs": 3536.4999999981374,
+            "decodeMs": 0,
+            "wallMs": 3107.5999999996275
+          }
+        },
+        "rare_triage_5mb": {
+          "ozl": {
+            "count": 72835,
+            "scanned": 147893,
+            "bytesTransferred": 487834,
+            "httpRequests": 1,
+            "fetchMs": 71.19999999925494,
+            "decodeMs": 41.3000000026077,
+            "regionsRequested": 1,
+            "uniqueChunks": 49,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 114.90000000037253
+          },
+          "tabix": {
+            "count": 72835,
+            "scanned": 147893,
+            "bytesTransferred": 63869325,
+            "httpRequests": 13,
+            "fetchMs": 54541.599999997765,
+            "decodeMs": 0,
+            "wallMs": 20943.800000000745
+          }
+        },
+        "full_gt_50kb": {
+          "ozl": {
+            "count": 1278,
+            "scanned": 1278,
+            "bytesTransferred": 166203,
+            "httpRequests": 2,
+            "fetchMs": 34.90000000037253,
+            "decodeMs": 5.999999998137355,
+            "regionsRequested": 1,
+            "uniqueChunks": 1,
+            "coalescedRequests": 2,
+            "cacheHits": 0,
+            "wallMs": 41.19999999925494
+          },
+          "tabix": {
+            "count": 1278,
+            "scanned": 1278,
+            "bytesTransferred": 871483,
+            "httpRequests": 1,
+            "fetchMs": 97.19999999925494,
+            "decodeMs": 445.50000000186265,
+            "wallMs": 542.8000000007451
+          }
+        },
+        "batch_100_regions": {
+          "ozl": {
+            "count": 4254,
+            "bytesTransferred": 231013,
+            "httpRequests": 1,
+            "fetchMs": 39.899999998509884,
+            "decodeMs": 12.400000000372529,
+            "regionsRequested": 100,
+            "uniqueChunks": 23,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 52.69999999925494
+          },
+          "tabix": {
+            "count": 4254,
+            "bytesTransferred": 36036906,
+            "httpRequests": 156,
+            "fetchMs": 19665.899999992922,
+            "decodeMs": 3236.2000000011176,
+            "wallMs": 3089.2000000011176
+          }
+        }
+      },
+      "cold_open_plus_pan1mb": {
+        "ozl_open_ms": 173.89999999850988,
+        "ozl_open_bytes": 103120,
+        "ozl_pan_ms": 91.59999999962747,
+        "ozl_total_cold_ms": 265.49999999813735,
+        "ozl_pan_bytes": 109160,
+        "ozl_pan_reqs": 1,
+        "tabix_open_ms": 89.59999999962747,
+        "tabix_pan_ms": 2733,
+        "tabix_total_cold_ms": 2822.5999999996275,
+        "tabix_pan_bytes": 12590797,
+        "tabix_pan_reqs": 3
+      }
+    },
+    {
+      "dataset": "nygc30x_chr22_3202s",
+      "label": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+      "samples": 3202,
+      "network": "mobile_120ms",
+      "network_label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+      "workloads": {
+        "pan_1mb": {
+          "ozl": {
+            "count": 36658,
+            "scanned": 36658,
+            "bytesTransferred": 125878,
+            "httpRequests": 1,
+            "fetchMs": 226.7999999988824,
+            "decodeMs": 26.40000000037253,
+            "regionsRequested": 1,
+            "uniqueChunks": 13,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 253.5
+          },
+          "tabix": {
+            "count": 36658,
+            "scanned": 36660,
+            "bytesTransferred": 16942998,
+            "httpRequests": 5,
+            "fetchMs": 25302.800000000745,
+            "decodeMs": 0,
+            "wallMs": 14656
+          }
+        },
+        "rare_triage_5mb": {
+          "ozl": {
+            "count": 72835,
+            "scanned": 147893,
+            "bytesTransferred": 487834,
+            "httpRequests": 1,
+            "fetchMs": 512.5999999996275,
+            "decodeMs": 22.799999998882413,
+            "regionsRequested": 1,
+            "uniqueChunks": 49,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 537.6999999992549
+          },
+          "tabix": {
+            "count": 72835,
+            "scanned": 147893,
+            "bytesTransferred": 63869325,
+            "httpRequests": 13,
+            "fetchMs": 216639.3000000026,
+            "decodeMs": 0,
+            "wallMs": 57033.20000000112
+          }
+        },
+        "full_gt_50kb": {
+          "ozl": {
+            "count": 1278,
+            "scanned": 1278,
+            "bytesTransferred": 166203,
+            "httpRequests": 2,
+            "fetchMs": 344.5,
+            "decodeMs": 5.400000000372529,
+            "regionsRequested": 1,
+            "uniqueChunks": 1,
+            "coalescedRequests": 2,
+            "cacheHits": 0,
+            "wallMs": 350.3999999985099
+          },
+          "tabix": {
+            "count": 1278,
+            "scanned": 1278,
+            "bytesTransferred": 871483,
+            "httpRequests": 1,
+            "fetchMs": 814.2000000011176,
+            "decodeMs": 62.499999998137355,
+            "wallMs": 876.8000000007451
+          }
+        },
+        "batch_100_regions": {
+          "ozl": {
+            "count": 4254,
+            "bytesTransferred": 231013,
+            "httpRequests": 1,
+            "fetchMs": 305,
+            "decodeMs": 12.5,
+            "regionsRequested": 100,
+            "uniqueChunks": 23,
+            "coalescedRequests": 1,
+            "cacheHits": 0,
+            "wallMs": 317.69999999925494
+          },
+          "tabix": {
+            "count": 4254,
+            "bytesTransferred": 37219025,
+            "httpRequests": 158,
+            "fetchMs": 173012.0999999866,
+            "decodeMs": 11946.900000000373,
+            "wallMs": 23972.099999999627
+          }
+        }
+      },
+      "cold_open_plus_pan1mb": {
+        "ozl_open_ms": 1462,
+        "ozl_open_bytes": 103120,
+        "ozl_pan_ms": 269.40000000037253,
+        "ozl_total_cold_ms": 1731.4000000003725,
+        "ozl_pan_bytes": 109160,
+        "ozl_pan_reqs": 1,
+        "tabix_open_ms": 479.09999999962747,
+        "tabix_pan_ms": 11848.400000000373,
+        "tabix_total_cold_ms": 12327.5,
+        "tabix_pan_bytes": 12590797,
+        "tabix_pan_reqs": 3
+      }
+    }
+  ]
+}

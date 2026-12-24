@@ -1,0 +1,1937 @@
+{
+  "generated_at": "2026-12-24T06:00:25.776Z",
+  "hybrid": {
+    "mode": "hybrid",
+    "workloads": {
+      "brca1_1mb": {
+        "cold": {
+          "wallMs": 94.06,
+          "clientBytes": 10674,
+          "originBytes": 83188,
+          "originReqs": 1,
+          "cacheHits": 0,
+          "fetchMs": 4.75,
+          "decodeMs": 43.52,
+          "totalMs": 89.72,
+          "clientWireBytes": 10674,
+          "queryPlan": {
+            "mode": "hybrid",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": false
+          },
+          "totalMatched": 28185
+        },
+        "warm": {
+          "wallMs": 19.64,
+          "clientBytes": 10665,
+          "originBytes": 0,
+          "originReqs": 0,
+          "cacheHits": 1,
+          "fetchMs": 0,
+          "decodeMs": 9.67,
+          "totalMs": 15.87,
+          "clientWireBytes": 10665,
+          "queryPlan": {
+            "mode": "hybrid",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": true
+          },
+          "totalMatched": 28185
+        }
+      },
+      "panel_5chr": {
+        "cold": {
+          "wallMs": 49.33,
+          "clientBytes": 27407,
+          "originBytes": 93957,
+          "originReqs": 6,
+          "uniqueChunks": 13,
+          "coalescedRequests": 6,
+          "cacheHits": 8,
+          "fetchMs": 49.11,
+          "decodeMs": 12.08,
+          "totalMs": 41.45,
+          "clientWireBytes": 27407,
+          "totalMatched": 15062,
+          "chromosomesTouched": 5
+        },
+        "warm": {
+          "wallMs": 12.65,
+          "clientBytes": 27383,
+          "originBytes": 0,
+          "originReqs": 0,
+          "uniqueChunks": 13,
+          "coalescedRequests": 0,
+          "cacheHits": 52,
+          "fetchMs": 0,
+          "decodeMs": 7.54,
+          "totalMs": 8.32,
+          "clientWireBytes": 27383,
+          "totalMatched": 15062,
+          "chromosomesTouched": 5
+        }
+      },
+      "rare_5mb": {
+        "cold": {
+          "wallMs": 76.02,
+          "clientBytes": 10705,
+          "originBytes": 262591,
+          "originReqs": 2,
+          "cacheHits": 0,
+          "fetchMs": 9.73,
+          "decodeMs": 51.64,
+          "totalMs": 68.82,
+          "clientWireBytes": 10705,
+          "queryPlan": {
+            "mode": "hybrid",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": false
+          },
+          "totalMatched": 86705
+        },
+        "warm": {
+          "wallMs": 57.02,
+          "clientBytes": 10696,
+          "originBytes": 0,
+          "originReqs": 0,
+          "cacheHits": 1,
+          "fetchMs": 0,
+          "decodeMs": 41.23,
+          "totalMs": 47.75,
+          "clientWireBytes": 10696,
+          "queryPlan": {
+            "mode": "hybrid",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": true
+          },
+          "totalMatched": 86705
+        }
+      },
+      "rsid_cross_chr": {
+        "rsid": "rs429358",
+        "cold": {
+          "wallMs": 45.17,
+          "clientBytes": 741,
+          "originBytes": 1208147,
+          "originReqs": 10,
+          "cacheHits": 0,
+          "fetchMs": 85.76,
+          "decodeMs": 14.69,
+          "totalMs": 37.27,
+          "clientWireBytes": 741
+        },
+        "warm": {
+          "wallMs": 9,
+          "clientBytes": 728,
+          "originBytes": 0,
+          "originReqs": 0,
+          "cacheHits": 5,
+          "fetchMs": 0,
+          "decodeMs": 4.73,
+          "totalMs": 6.06,
+          "clientWireBytes": 728
+        }
+      },
+      "batch_100_exons": {
+        "cold": {
+          "wallMs": 25.06,
+          "clientBytes": 24564,
+          "originBytes": 187804,
+          "originReqs": 1,
+          "uniqueChunks": 23,
+          "coalescedRequests": 1,
+          "cacheHits": 0,
+          "fetchMs": 4.48,
+          "decodeMs": 7.14,
+          "totalMs": 21.01,
+          "clientWireBytes": 24564,
+          "totalMatched": 4265
+        },
+        "warm": {
+          "wallMs": 9.68,
+          "clientBytes": 24552,
+          "originBytes": 0,
+          "originReqs": 0,
+          "uniqueChunks": 23,
+          "coalescedRequests": 0,
+          "cacheHits": 92,
+          "fetchMs": 0,
+          "decodeMs": 4.84,
+          "totalMs": 5.74,
+          "clientWireBytes": 24552,
+          "totalMatched": 4265
+        }
+      }
+    }
+  },
+  "server": {
+    "mode": "server",
+    "workloads": {
+      "brca1_1mb": {
+        "cold": {
+          "wallMs": 86.46,
+          "clientBytes": 10673,
+          "originBytes": 83188,
+          "originReqs": 1,
+          "cacheHits": 0,
+          "fetchMs": 0.99,
+          "decodeMs": 60.9,
+          "totalMs": 82.25,
+          "clientWireBytes": 10673,
+          "queryPlan": {
+            "mode": "server",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": false
+          },
+          "totalMatched": 28185
+        },
+        "warm": {
+          "wallMs": 22.06,
+          "clientBytes": 10664,
+          "originBytes": 0,
+          "originReqs": 0,
+          "cacheHits": 1,
+          "fetchMs": 0,
+          "decodeMs": 16.4,
+          "totalMs": 17.7,
+          "clientWireBytes": 10664,
+          "queryPlan": {
+            "mode": "server",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": true
+          },
+          "totalMatched": 28185
+        }
+      },
+      "panel_5chr": {
+        "cold": {
+          "wallMs": 41.67,
+          "clientBytes": 27407,
+          "originBytes": 93957,
+          "originReqs": 6,
+          "uniqueChunks": 13,
+          "coalescedRequests": 6,
+          "cacheHits": 8,
+          "fetchMs": 20.51,
+          "decodeMs": 20.58,
+          "totalMs": 38.36,
+          "clientWireBytes": 27407,
+          "totalMatched": 15062,
+          "chromosomesTouched": 5
+        },
+        "warm": {
+          "wallMs": 27.32,
+          "clientBytes": 27384,
+          "originBytes": 0,
+          "originReqs": 0,
+          "uniqueChunks": 13,
+          "coalescedRequests": 0,
+          "cacheHits": 52,
+          "fetchMs": 0,
+          "decodeMs": 21.38,
+          "totalMs": 22.6,
+          "clientWireBytes": 27384,
+          "totalMatched": 15062,
+          "chromosomesTouched": 5
+        }
+      },
+      "rare_5mb": {
+        "cold": {
+          "wallMs": 188.07,
+          "clientBytes": 10707,
+          "originBytes": 262591,
+          "originReqs": 2,
+          "cacheHits": 0,
+          "fetchMs": 1.16,
+          "decodeMs": 165.89,
+          "totalMs": 184.52,
+          "clientWireBytes": 10707,
+          "queryPlan": {
+            "mode": "server",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": false
+          },
+          "totalMatched": 86705
+        },
+        "warm": {
+          "wallMs": 123.84,
+          "clientBytes": 10697,
+          "originBytes": 0,
+          "originReqs": 0,
+          "cacheHits": 1,
+          "fetchMs": 0,
+          "decodeMs": 99.05,
+          "totalMs": 114.66,
+          "clientWireBytes": 10697,
+          "queryPlan": {
+            "mode": "server",
+            "streamsFetched": [
+              "pos",
+              "alleles",
+              "qual",
+              "af"
+            ],
+            "bypassCache": false,
+            "edgeCacheHit": true
+          },
+          "totalMatched": 86705
+        }
+      },
+      "rsid_cross_chr": {
+        "rsid": "rs429358",
+        "cold": {
+          "wallMs": 26.58,
+          "clientBytes": 739,
+          "originBytes": 1208147,
+          "originReqs": 10,
+          "cacheHits": 0,
+          "fetchMs": 36.6,
+          "decodeMs": 11.1,
+          "totalMs": 18.89,
+          "clientWireBytes": 739
+        },
+        "warm": {
+          "wallMs": 8.25,
+          "clientBytes": 728,
+          "originBytes": 0,
+          "originReqs": 0,
+          "cacheHits": 5,
+          "fetchMs": 0,
+          "decodeMs": 3.71,
+          "totalMs": 5.09,
+          "clientWireBytes": 728
+        }
+      },
+      "batch_100_exons": {
+        "cold": {
+          "wallMs": 17.41,
+          "clientBytes": 24564,
+          "originBytes": 187804,
+          "originReqs": 1,
+          "uniqueChunks": 23,
+          "coalescedRequests": 1,
+          "cacheHits": 0,
+          "fetchMs": 1.52,
+          "decodeMs": 7.62,
+          "totalMs": 13.59,
+          "clientWireBytes": 24564,
+          "totalMatched": 4265
+        },
+        "warm": {
+          "wallMs": 8.87,
+          "clientBytes": 24551,
+          "originBytes": 0,
+          "originReqs": 0,
+          "uniqueChunks": 23,
+          "coalescedRequests": 0,
+          "cacheHits": 92,
+          "fetchMs": 0,
+          "decodeMs": 4.4,
+          "totalMs": 5.32,
+          "clientWireBytes": 24551,
+          "totalMatched": 4265
+        }
+      }
+    }
+  },
+  "clinical_snapshots": {
+    "BRCA1": {
+      "gene": {
+        "symbol": "BRCA1",
+        "chr": "17",
+        "start": 41196312,
+        "end": 41277500,
+        "category": "Oncology",
+        "description": "Hereditary breast & ovarian cancer tumor suppressor"
+      },
+      "totalMatched": 2052,
+      "density": [
+        32,
+        22,
+        23,
+        41,
+        33,
+        47,
+        38,
+        32,
+        27,
+        29,
+        27,
+        39,
+        37,
+        39,
+        23,
+        29,
+        38,
+        38,
+        43,
+        26,
+        27,
+        40,
+        32,
+        33,
+        23,
+        22,
+        38,
+        39,
+        27,
+        23,
+        21,
+        32,
+        25,
+        17,
+        29,
+        30,
+        25,
+        29,
+        37,
+        37,
+        35,
+        38,
+        26,
+        40,
+        30,
+        26,
+        45,
+        29,
+        33,
+        30,
+        26,
+        35,
+        24,
+        40,
+        30,
+        20,
+        36,
+        43,
+        42,
+        28,
+        39,
+        21,
+        44,
+        43
+      ],
+      "variants": [
+        {
+          "contig": "17",
+          "pos": 41196363,
+          "id": "rs8176320",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.004193,
+          "info": "AC=21;AF=0.00419329;AN=5008;NS=2504;DP=19947;EAS_AF=0;AMR_AF=0.0072;AFR_AF=0.0023;EUR_AF=0.0099;SAS_AF=0.0031;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196368,
+          "id": "rs184237074",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.008387,
+          "info": "AC=42;AF=0.00838658;AN=5008;NS=2504;DP=20364;EAS_AF=0.002;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0.0399;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196372,
+          "id": "rs189382442",
+          "ref": "T",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000998,
+          "info": "AC=5;AF=0.000998403;AN=5008;NS=2504;DP=20439;EAS_AF=0;AMR_AF=0;AFR_AF=0.0038;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196408,
+          "id": "rs12516",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.342252,
+          "info": "AC=1714;AF=0.342252;AN=5008;NS=2504;DP=20901;EAS_AF=0.373;AMR_AF=0.2911;AFR_AF=0.2179;EUR_AF=0.3588;SAS_AF=0.498;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196409,
+          "id": "rs548275991",
+          "ref": "G",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=20932;EAS_AF=0;AMR_AF=0;AFR_AF=0.0015;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196411,
+          "id": "rs570062354",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=20887;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196444,
+          "id": "rs537703484",
+          "ref": "A",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=20499;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=A|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196509,
+          "id": "rs552911643",
+          "ref": "T",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=18170;EAS_AF=0;AMR_AF=0.0029;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196578,
+          "id": "rs571007748",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=17289;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 41196582,
+          "id": "rs111791349",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.004992,
+          "info": "AC=25;AF=0.00499201;AN=5008;NS=2504;DP=17206;EAS_AF=0;AMR_AF=0.0058;AFR_AF=0.0159;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 41246481,
+        "summary": {
+          "homRef": 2397,
+          "het": 105,
+          "homAlt": 2,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.021765
+        },
+        "carriers": [
+          {
+            "sample": "HG00123",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00139",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00160",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00177",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00232",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00240",
+            "gt": "1|0"
+          }
+        ],
+        "info": "AC=109;AF=0.0217652;AN=5008;NS=2504;DP=22610;EAS_AF=0;AMR_AF=0.0461;AFR_AF=0.003;EUR_AF=0.0596;SAS_AF=0.0133;AA=T|||;VT=SNP;EX_TARGET"
+      }
+    },
+    "TP53": {
+      "gene": {
+        "symbol": "TP53",
+        "chr": "17",
+        "start": 7571720,
+        "end": 7590868,
+        "category": "Oncology",
+        "description": "Tumor suppressor p53 (Li-Fraumeni syndrome)"
+      },
+      "totalMatched": 514,
+      "density": [
+        6,
+        10,
+        9,
+        4,
+        7,
+        16,
+        6,
+        9,
+        3,
+        11,
+        12,
+        4,
+        7,
+        3,
+        5,
+        11,
+        8,
+        11,
+        7,
+        13,
+        10,
+        13,
+        5,
+        14,
+        4,
+        6,
+        14,
+        9,
+        6,
+        7,
+        5,
+        12,
+        10,
+        10,
+        7,
+        5,
+        4,
+        12,
+        11,
+        6,
+        13,
+        10,
+        6,
+        4,
+        3,
+        5,
+        12,
+        8,
+        8,
+        8,
+        9,
+        8,
+        9,
+        5,
+        8,
+        4,
+        9,
+        8,
+        5,
+        11,
+        12,
+        8,
+        7,
+        2
+      ],
+      "variants": [
+        {
+          "contig": "17",
+          "pos": 7571752,
+          "id": "rs78378222",
+          "ref": "T",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.002596,
+          "info": "AC=13;AF=0.00259585;AN=5008;NS=2504;DP=19133;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0.0129;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7571830,
+          "id": "rs139396032",
+          "ref": "A",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=20452;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=A|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7571857,
+          "id": "rs114831472",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.007788,
+          "info": "AC=39;AF=0.00778754;AN=5008;NS=2504;DP=19110;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0.0287;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7571864,
+          "id": "rs576851964",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=18626;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7571936,
+          "id": "rs540817365",
+          "ref": "C",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=15529;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0.001;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7571991,
+          "id": "rs55817367",
+          "ref": "T",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000599,
+          "info": "AC=3;AF=0.000599042;AN=5008;NS=2504;DP=14521;EAS_AF=0.003;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7572041,
+          "id": "rs35659787",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000599,
+          "info": "AC=3;AF=0.000599042;AN=5008;NS=2504;DP=14525;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0.0015;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7572064,
+          "id": "rs541641686",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=16331;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7572072,
+          "id": "rs17884586",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=16949;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "17",
+          "pos": 7572101,
+          "id": "rs17884306",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.057109,
+          "info": "AC=286;AF=0.0571086;AN=5008;NS=2504;DP=15895;EAS_AF=0.0764;AMR_AF=0.0519;AFR_AF=0.0234;EUR_AF=0.0577;SAS_AF=0.0859;AA=C|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 7579472,
+        "summary": {
+          "homRef": 576,
+          "het": 1137,
+          "homAlt": 791,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.542931
+        },
+        "carriers": [
+          {
+            "sample": "HG00096",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00097",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00100",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00102",
+            "gt": "1|1"
+          },
+          {
+            "sample": "HG00103",
+            "gt": "1|1"
+          },
+          {
+            "sample": "HG00105",
+            "gt": "1|0"
+          }
+        ],
+        "info": "AC=2719;AF=0.542931;AN=5008;NS=2504;DP=12456;EAS_AF=0.5863;AMR_AF=0.683;AFR_AF=0.3313;EUR_AF=0.7147;SAS_AF=0.5082;AA=G|||;VT=SNP;EX_TARGET"
+      }
+    },
+    "APOE": {
+      "gene": {
+        "symbol": "APOE",
+        "chr": "19",
+        "start": 45409011,
+        "end": 45412650,
+        "category": "Neuro",
+        "description": "Apolipoprotein E (Alzheimer risk & lipid transport)"
+      },
+      "totalMatched": 112,
+      "density": [
+        2,
+        5,
+        3,
+        2,
+        1,
+        1,
+        1,
+        0,
+        2,
+        4,
+        4,
+        0,
+        3,
+        1,
+        0,
+        1,
+        6,
+        2,
+        1,
+        5,
+        1,
+        2,
+        3,
+        1,
+        2,
+        2,
+        1,
+        4,
+        1,
+        2,
+        0,
+        0,
+        0,
+        2,
+        0,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        2,
+        2,
+        1,
+        1,
+        0,
+        2,
+        1,
+        3,
+        2,
+        0,
+        4,
+        2,
+        2,
+        0,
+        0,
+        3,
+        1,
+        3,
+        0,
+        1,
+        2,
+        0,
+        2
+      ],
+      "variants": [
+        {
+          "contig": "19",
+          "pos": 45409012,
+          "id": "rs539159437",
+          "ref": "G",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.001398,
+          "info": "AC=7;AF=0.00139776;AN=5008;NS=2504;DP=13730;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.0061;AA=N|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409061,
+          "id": "rs577386185",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15085;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=c|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409084,
+          "id": "rs539986817",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15349;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=c|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409089,
+          "id": "rs553197505",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15505;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=c|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409090,
+          "id": "rs72654467",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15678;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=c|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409113,
+          "id": "rs9282609",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.00619,
+          "info": "AC=31;AF=0.0061901;AN=5008;NS=2504;DP=15597;EAS_AF=0;AMR_AF=0.0029;AFR_AF=0.0219;EUR_AF=0;SAS_AF=0;AA=c|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409123,
+          "id": "rs555840707",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15136;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=g|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409136,
+          "id": "rs373985746",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=14890;EAS_AF=0.002;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=g|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409167,
+          "id": "rs440446",
+          "ref": "C",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.626198,
+          "info": "AC=3136;AF=0.626198;AN=5008;NS=2504;DP=14385;EAS_AF=0.4276;AMR_AF=0.5778;AFR_AF=0.8812;EUR_AF=0.6372;SAS_AF=0.5092;AA=g|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 45409180,
+          "id": "rs563571689",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=14241;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=g|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 45411941,
+        "summary": {
+          "homRef": 1821,
+          "het": 612,
+          "homAlt": 71,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.150559
+        },
+        "carriers": [
+          {
+            "sample": "HG00097",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00101",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00109",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00112",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00121",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00123",
+            "gt": "1|0"
+          }
+        ],
+        "info": "AC=754;AF=0.150559;AN=5008;NS=2504;DP=8484;EAS_AF=0.0863;AMR_AF=0.1037;AFR_AF=0.2678;EUR_AF=0.1551;SAS_AF=0.0869;AA=c|||;VT=SNP;EX_TARGET"
+      }
+    },
+    "LDLR": {
+      "gene": {
+        "symbol": "LDLR",
+        "chr": "19",
+        "start": 11200038,
+        "end": 11244505,
+        "category": "Cardio",
+        "description": "Low-density lipoprotein receptor (familial hypercholesterolemia)"
+      },
+      "totalMatched": 1514,
+      "density": [
+        16,
+        20,
+        11,
+        23,
+        13,
+        29,
+        27,
+        27,
+        20,
+        27,
+        24,
+        21,
+        18,
+        21,
+        17,
+        28,
+        18,
+        29,
+        31,
+        24,
+        24,
+        11,
+        18,
+        29,
+        27,
+        25,
+        24,
+        12,
+        19,
+        20,
+        33,
+        23,
+        25,
+        26,
+        20,
+        25,
+        23,
+        15,
+        20,
+        30,
+        25,
+        31,
+        39,
+        32,
+        30,
+        16,
+        28,
+        43,
+        27,
+        20,
+        25,
+        23,
+        18,
+        18,
+        20,
+        23,
+        16,
+        20,
+        24,
+        20,
+        25,
+        32,
+        43,
+        23
+      ],
+      "variants": [
+        {
+          "contig": "19",
+          "pos": 11200093,
+          "id": "rs565059558",
+          "ref": "T",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=17746;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 11200213,
+          "id": "rs532454231",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=14041;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "19",
+          "pos": 11200235,
+          "id": "rs201016593",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=13246;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "19",
+          "pos": 11200272,
+          "id": "rs565675103",
+          "ref": "C",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=13286;EAS_AF=0;AMR_AF=0.0029;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "19",
+          "pos": 11200282,
+          "id": "rs147509697",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000599,
+          "info": "AC=3;AF=0.000599042;AN=5008;NS=2504;DP=13441;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0;EUR_AF=0.002;SAS_AF=0;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "19",
+          "pos": 11200309,
+          "id": "rs17242759",
+          "ref": "C",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.015375,
+          "info": "AC=77;AF=0.0153754;AN=5008;NS=2504;DP=12883;EAS_AF=0;AMR_AF=0.0043;AFR_AF=0.0552;EUR_AF=0.001;SAS_AF=0;AA=C|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "19",
+          "pos": 11200412,
+          "id": "rs12981050",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.029153,
+          "info": "AC=146;AF=0.0291534;AN=5008;NS=2504;DP=12702;EAS_AF=0;AMR_AF=0.0288;AFR_AF=0.0492;EUR_AF=0.0596;SAS_AF=0.001;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 11200419,
+          "id": "rs537276187",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=12477;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 11200431,
+          "id": "rs143643606",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.010383,
+          "info": "AC=52;AF=0.0103834;AN=5008;NS=2504;DP=12467;EAS_AF=0;AMR_AF=0.0058;AFR_AF=0.0363;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "19",
+          "pos": 11200442,
+          "id": "rs577331300",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000599,
+          "info": "AC=3;AF=0.000599042;AN=5008;NS=2504;DP=11804;EAS_AF=0;AMR_AF=0;AFR_AF=0.0023;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 11200093,
+        "summary": {
+          "homRef": 2503,
+          "het": 1,
+          "homAlt": 0,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.0002
+        },
+        "carriers": [
+          {
+            "sample": "HG03539",
+            "gt": "1|0"
+          }
+        ],
+        "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=17746;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+      }
+    },
+    "APP": {
+      "gene": {
+        "symbol": "APP",
+        "chr": "21",
+        "start": 27252861,
+        "end": 27543446,
+        "category": "Neuro",
+        "description": "Amyloid beta precursor protein (early-onset Alzheimer)"
+      },
+      "totalMatched": 9027,
+      "density": [
+        177,
+        184,
+        166,
+        191,
+        157,
+        147,
+        144,
+        140,
+        74,
+        82,
+        136,
+        140,
+        150,
+        124,
+        135,
+        148,
+        142,
+        169,
+        136,
+        127,
+        142,
+        156,
+        132,
+        153,
+        164,
+        136,
+        152,
+        148,
+        165,
+        141,
+        148,
+        142,
+        174,
+        161,
+        152,
+        144,
+        164,
+        147,
+        130,
+        172,
+        115,
+        114,
+        124,
+        148,
+        131,
+        138,
+        139,
+        125,
+        123,
+        129,
+        139,
+        111,
+        132,
+        128,
+        122,
+        126,
+        129,
+        133,
+        138,
+        145,
+        150,
+        139,
+        146,
+        111
+      ],
+      "variants": [
+        {
+          "contig": "21",
+          "pos": 27252984,
+          "id": "rs573994403",
+          "ref": "T",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=16648;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27252990,
+          "id": "rs542107566",
+          "ref": "T",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000998,
+          "info": "AC=5;AF=0.000998403;AN=5008;NS=2504;DP=16490;EAS_AF=0;AMR_AF=0.0072;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253014,
+          "id": "rs45541739",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.007388,
+          "info": "AC=37;AF=0.00738818;AN=5008;NS=2504;DP=15931;EAS_AF=0;AMR_AF=0.0029;AFR_AF=0.0257;EUR_AF=0.001;SAS_AF=0;AA=C|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253019,
+          "id": "rs572241749",
+          "ref": "T",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=16050;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253067,
+          "id": "rs736479",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.005391,
+          "info": "AC=27;AF=0.00539137;AN=5008;NS=2504;DP=15958;EAS_AF=0;AMR_AF=0.0375;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=c|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253068,
+          "id": "rs202081585",
+          "ref": "G",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.008187,
+          "info": "AC=41;AF=0.0081869;AN=5008;NS=2504;DP=15861;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.0419;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253071,
+          "id": "rs533043229",
+          "ref": "T",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15810;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253097,
+          "id": "rs543194262",
+          "ref": "A",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=15029;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=A|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253113,
+          "id": "rs190880668",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000998,
+          "info": "AC=5;AF=0.000998403;AN=5008;NS=2504;DP=14505;EAS_AF=0;AMR_AF=0;AFR_AF=0.0038;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "21",
+          "pos": 27253123,
+          "id": "rs199762023",
+          "ref": "T",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=14060;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=T|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 27252984,
+        "summary": {
+          "homRef": 2502,
+          "het": 2,
+          "homAlt": 0,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.000399
+        },
+        "carriers": [
+          {
+            "sample": "HG01785",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG02150",
+            "gt": "0|1"
+          }
+        ],
+        "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=16648;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=T|||;VT=SNP"
+      }
+    },
+    "COMT": {
+      "gene": {
+        "symbol": "COMT",
+        "chr": "22",
+        "start": 19929263,
+        "end": 19957498,
+        "category": "Neuro",
+        "description": "Catechol-O-methyltransferase (dopamine metabolism, Val158Met)"
+      },
+      "totalMatched": 952,
+      "density": [
+        17,
+        13,
+        11,
+        9,
+        19,
+        10,
+        18,
+        13,
+        9,
+        18,
+        12,
+        12,
+        15,
+        20,
+        11,
+        12,
+        9,
+        14,
+        10,
+        14,
+        14,
+        38,
+        17,
+        23,
+        44,
+        11,
+        15,
+        15,
+        15,
+        14,
+        9,
+        18,
+        11,
+        8,
+        13,
+        17,
+        17,
+        7,
+        6,
+        12,
+        17,
+        17,
+        9,
+        11,
+        19,
+        9,
+        15,
+        23,
+        17,
+        17,
+        9,
+        18,
+        19,
+        13,
+        13,
+        20,
+        10,
+        12,
+        21,
+        17,
+        12,
+        20,
+        13,
+        11
+      ],
+      "variants": [
+        {
+          "contig": "22",
+          "pos": 19929263,
+          "id": "rs370819229",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000599,
+          "info": "AC=3;AF=0.000599042;AN=5008;NS=2504;DP=6336;EAS_AF=0;AMR_AF=0.0029;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=C|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929264,
+          "id": "rs562298402",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=6336;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929285,
+          "id": "rs45581136",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=6361;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929286,
+          "id": "rs45593642",
+          "ref": "C",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=6449;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929310,
+          "id": "rs571085983",
+          "ref": "A",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.004792,
+          "info": "AC=24;AF=0.00479233;AN=5008;NS=2504;DP=6938;EAS_AF=0.0069;AMR_AF=0.0043;AFR_AF=0.0053;EUR_AF=0.005;SAS_AF=0.002;AA=A|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929365,
+          "id": "rs533176918",
+          "ref": "C",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=7234;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=C|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929369,
+          "id": "rs549728841",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=7252;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 19929394,
+          "id": "rs569697628",
+          "ref": "A",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=6790;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=A|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 19929395,
+          "id": "rs535581609",
+          "ref": "G",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=6764;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.001;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 19929427,
+          "id": "rs555437903",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000599,
+          "info": "AC=3;AF=0.000599042;AN=5008;NS=2504;DP=7028;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.0031;AA=G|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 19951271,
+        "summary": {
+          "homRef": 1034,
+          "het": 1091,
+          "homAlt": 379,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.369209
+        },
+        "carriers": [
+          {
+            "sample": "HG00096",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00097",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00099",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00101",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00102",
+            "gt": "1|0"
+          },
+          {
+            "sample": "HG00103",
+            "gt": "0|1"
+          }
+        ],
+        "info": "AC=1849;AF=0.369209;AN=5008;NS=2504;DP=18556;EAS_AF=0.2798;AMR_AF=0.3775;AFR_AF=0.2806;EUR_AF=0.5;SAS_AF=0.4407;AA=G|||;VT=SNP;EX_TARGET"
+      }
+    },
+    "CHEK2": {
+      "gene": {
+        "symbol": "CHEK2",
+        "chr": "22",
+        "start": 29083731,
+        "end": 29137822,
+        "category": "Oncology",
+        "description": "Checkpoint kinase 2 (hereditary breast/colon cancer)"
+      },
+      "totalMatched": 1451,
+      "density": [
+        26,
+        28,
+        24,
+        22,
+        26,
+        17,
+        18,
+        27,
+        19,
+        23,
+        27,
+        14,
+        22,
+        30,
+        24,
+        17,
+        22,
+        41,
+        22,
+        23,
+        29,
+        30,
+        33,
+        31,
+        26,
+        30,
+        20,
+        10,
+        21,
+        24,
+        31,
+        16,
+        14,
+        18,
+        14,
+        21,
+        18,
+        25,
+        15,
+        17,
+        19,
+        20,
+        25,
+        24,
+        22,
+        15,
+        24,
+        21,
+        26,
+        26,
+        19,
+        23,
+        16,
+        20,
+        31,
+        23,
+        22,
+        25,
+        24,
+        17,
+        24,
+        21,
+        24,
+        25
+      ],
+      "variants": [
+        {
+          "contig": "22",
+          "pos": 29083808,
+          "id": "rs541513166",
+          "ref": "T",
+          "alt": "TA",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.001198,
+          "info": "AC=6;AF=0.00119808;AN=5008;NS=2504;DP=18005;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0.0038;EUR_AF=0;SAS_AF=0;AA=aAAAAAA|AAAAAAA|AAAAAAAA|insertion;VT=INDEL"
+        },
+        {
+          "contig": "22",
+          "pos": 29083826,
+          "id": "rs540410451",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=18375;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0.001;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 29083843,
+          "id": "rs562206743",
+          "ref": "A",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=18275;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=A|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 29083856,
+          "id": "rs529320954",
+          "ref": "A",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=18259;EAS_AF=0;AMR_AF=0.0014;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=A|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 29083913,
+          "id": "rs544216926",
+          "ref": "C",
+          "alt": "T",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.000399,
+          "info": "AC=2;AF=0.000399361;AN=5008;NS=2504;DP=18131;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0.002;AA=C|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 29083920,
+          "id": "rs562517792",
+          "ref": "T",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.001198,
+          "info": "AC=6;AF=0.00119808;AN=5008;NS=2504;DP=18068;EAS_AF=0.006;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 29083956,
+          "id": "rs533475838",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=16750;EAS_AF=0.001;AMR_AF=0;AFR_AF=0;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP;EX_TARGET"
+        },
+        {
+          "contig": "22",
+          "pos": 29083994,
+          "id": "rs551645416",
+          "ref": "G",
+          "alt": "C",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=17726;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 29084073,
+          "id": "rs188451595",
+          "ref": "T",
+          "alt": "G",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=18817;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=T|||;VT=SNP"
+        },
+        {
+          "contig": "22",
+          "pos": 29084127,
+          "id": "rs527883495",
+          "ref": "G",
+          "alt": "A",
+          "qual": 100,
+          "filter": "PASS",
+          "af": 0.0002,
+          "info": "AC=1;AF=0.000199681;AN=5008;NS=2504;DP=17765;EAS_AF=0;AMR_AF=0;AFR_AF=0.0008;EUR_AF=0;SAS_AF=0;AA=G|||;VT=SNP"
+        }
+      ],
+      "featuredGenotype": {
+        "pos": 29121087,
+        "summary": {
+          "homRef": 2499,
+          "het": 5,
+          "homAlt": 0,
+          "missing": 0,
+          "multiallelic": 0,
+          "unphased": 0,
+          "gtAf": 0.000998
+        },
+        "carriers": [
+          {
+            "sample": "HG00180",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00276",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00311",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00320",
+            "gt": "0|1"
+          },
+          {
+            "sample": "HG00323",
+            "gt": "1|0"
+          }
+        ],
+        "info": "AC=5;AF=0.000998403;AN=5008;NS=2504;DP=18954;EAS_AF=0;AMR_AF=0;AFR_AF=0;EUR_AF=0.005;SAS_AF=0;AA=A|||;VT=SNP;EX_TARGET"
+      }
+    }
+  }
+}

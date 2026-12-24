@@ -1,0 +1,2266 @@
+{
+  "generated_at": "2026-12-24T04:13:50.781Z",
+  "format": "OZLVCF02 (v0.2, section-major, 16-shard Bloom, lossless VCF 4.3)",
+  "corpus": [
+    {
+      "name": "1kgp3_chr17",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr17.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr17.vcf.ozl",
+      "contig": "17",
+      "num_samples": 2504,
+      "num_variants": 2329288,
+      "chunk_variants": 3072,
+      "num_chunks": 759,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 434623611,
+      "output_ozl_bytes": 107634348,
+      "ratio_vs_bgzip": 4.04,
+      "section_bytes": {
+        "secA_site_af": 6371956,
+        "secB_id": 10040135,
+        "secC_info": 22780301,
+        "secD_gt": 63223825
+      },
+      "index_bytes": 81972,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 5440512,
+      "bloom_stored_bytes": 5109663,
+      "train_secs": 1.37,
+      "encode_secs": 57.84,
+      "total_secs": 60.33,
+      "encode_mb_s": 29.81,
+      "decode_mb_s": 2524.68,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 9317152,
+          "compressed_bytes": 2371948,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 11993141,
+          "compressed_bytes": 1797461,
+          "ratio": 6.67
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 11646440,
+          "compressed_bytes": 37190,
+          "ratio": 313.16
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 9317152,
+          "compressed_bytes": 2165357,
+          "ratio": 4.3
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 27519274,
+          "compressed_bytes": 10040135,
+          "ratio": 2.74
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 1458134288,
+          "compressed_bytes": 60838942,
+          "ratio": 23.97
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 265450034,
+          "compressed_bytes": 22780301,
+          "ratio": 11.65
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 14861506,
+          "compressed_bytes": 2384883,
+          "ratio": 6.23
+        }
+      ]
+    },
+    {
+      "name": "1kgp3_chr19",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr19.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr19.vcf.ozl",
+      "contig": "19",
+      "num_samples": 2504,
+      "num_variants": 1832506,
+      "chunk_variants": 3072,
+      "num_chunks": 597,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 359519603,
+      "output_ozl_bytes": 88212174,
+      "ratio_vs_bgzip": 4.08,
+      "section_bytes": {
+        "secA_site_af": 5053095,
+        "secB_id": 7900836,
+        "secC_info": 18252979,
+        "secD_gt": 52894934
+      },
+      "index_bytes": 64476,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 4279296,
+      "bloom_stored_bytes": 4019358,
+      "train_secs": 1.35,
+      "encode_secs": 45.11,
+      "total_secs": 47.64,
+      "encode_mb_s": 30.11,
+      "decode_mb_s": 1919.25,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 7330024,
+          "compressed_bytes": 1864224,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 9441343,
+          "compressed_bytes": 1414023,
+          "ratio": 6.68
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 9162530,
+          "compressed_bytes": 29253,
+          "ratio": 313.22
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 7330024,
+          "compressed_bytes": 1745595,
+          "ratio": 4.2
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 21655448,
+          "compressed_bytes": 7900836,
+          "ratio": 2.74
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 1147148756,
+          "compressed_bytes": 50846726,
+          "ratio": 22.56
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 209803559,
+          "compressed_bytes": 18252979,
+          "ratio": 11.49
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 12357527,
+          "compressed_bytes": 2048208,
+          "ratio": 6.03
+        }
+      ]
+    },
+    {
+      "name": "1kgp3_chr20",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr20.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr20.vcf.ozl",
+      "contig": "20",
+      "num_samples": 2504,
+      "num_variants": 1812841,
+      "chunk_variants": 3072,
+      "num_chunks": 591,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 341680844,
+      "output_ozl_bytes": 82475054,
+      "ratio_vs_bgzip": 4.14,
+      "section_bytes": {
+        "secA_site_af": 4970971,
+        "secB_id": 7811750,
+        "secC_info": 17627402,
+        "secD_gt": 47997875
+      },
+      "index_bytes": 63828,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 4236288,
+      "bloom_stored_bytes": 3976732,
+      "train_secs": 1.25,
+      "encode_secs": 44.67,
+      "total_secs": 46.99,
+      "encode_mb_s": 30.02,
+      "decode_mb_s": 1946.19,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 7251364,
+          "compressed_bytes": 1845141,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 9316051,
+          "compressed_bytes": 1391452,
+          "ratio": 6.7
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 9064205,
+          "compressed_bytes": 28958,
+          "ratio": 313.01
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 7251364,
+          "compressed_bytes": 1705420,
+          "ratio": 4.25
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 21329306,
+          "compressed_bytes": 7811750,
+          "ratio": 2.73
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 1134838466,
+          "compressed_bytes": 46231371,
+          "ratio": 24.55
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 206312525,
+          "compressed_bytes": 17627402,
+          "ratio": 11.7
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 10645470,
+          "compressed_bytes": 1766504,
+          "ratio": 6.03
+        }
+      ]
+    },
+    {
+      "name": "1kgp3_chr21",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr21.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr21.vcf.ozl",
+      "contig": "21",
+      "num_samples": 2504,
+      "num_variants": 1105538,
+      "chunk_variants": 3072,
+      "num_chunks": 360,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 218612970,
+      "output_ozl_bytes": 52989580,
+      "ratio_vs_bgzip": 4.13,
+      "section_bytes": {
+        "secA_site_af": 3083400,
+        "secB_id": 4761742,
+        "secC_info": 10968370,
+        "secD_gt": 31686021
+      },
+      "index_bytes": 38880,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 2580480,
+      "bloom_stored_bytes": 2424671,
+      "train_secs": 1.23,
+      "encode_secs": 25.39,
+      "total_secs": 27.7,
+      "encode_mb_s": 32.33,
+      "decode_mb_s": 1977.24,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 4422152,
+          "compressed_bytes": 1125120,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 5694765,
+          "compressed_bytes": 869887,
+          "ratio": 6.55
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 5527690,
+          "compressed_bytes": 17640,
+          "ratio": 313.36
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 4422152,
+          "compressed_bytes": 1070753,
+          "ratio": 4.13
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 13017986,
+          "compressed_bytes": 4761742,
+          "ratio": 2.73
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 692066788,
+          "compressed_bytes": 30268359,
+          "ratio": 22.86
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 126105158,
+          "compressed_bytes": 10968370,
+          "ratio": 11.5
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 9460855,
+          "compressed_bytes": 1417662,
+          "ratio": 6.67
+        }
+      ]
+    },
+    {
+      "name": "1kgp3_chr22",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr22.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr22.vcf.ozl",
+      "contig": "22",
+      "num_samples": 2504,
+      "num_variants": 1103547,
+      "chunk_variants": 3072,
+      "num_chunks": 360,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 214453750,
+      "output_ozl_bytes": 54220942,
+      "ratio_vs_bgzip": 3.96,
+      "section_bytes": {
+        "secA_site_af": 3055989,
+        "secB_id": 4743773,
+        "secC_info": 11071884,
+        "secD_gt": 32860757
+      },
+      "index_bytes": 38880,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 2580480,
+      "bloom_stored_bytes": 2423163,
+      "train_secs": 1.2,
+      "encode_secs": 26.94,
+      "total_secs": 29.1,
+      "encode_mb_s": 30.36,
+      "decode_mb_s": 2297.64,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 4414188,
+          "compressed_bytes": 1123287,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 5689717,
+          "compressed_bytes": 852135,
+          "ratio": 6.68
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 5517735,
+          "compressed_bytes": 17639,
+          "ratio": 312.81
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 4414188,
+          "compressed_bytes": 1062928,
+          "ratio": 4.15
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 12983492,
+          "compressed_bytes": 4743773,
+          "ratio": 2.74
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 690820422,
+          "compressed_bytes": 31612215,
+          "ratio": 21.85
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 126030746,
+          "compressed_bytes": 11071884,
+          "ratio": 11.38
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 7708985,
+          "compressed_bytes": 1248542,
+          "ratio": 6.17
+        }
+      ]
+    },
+    {
+      "name": "1kgp3_chr22_100s",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr22_100s.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr22_100s.vcf.ozl",
+      "contig": "22",
+      "num_samples": 100,
+      "num_variants": 1103547,
+      "chunk_variants": 3072,
+      "num_chunks": 360,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 34184370,
+      "output_ozl_bytes": 22507461,
+      "ratio_vs_bgzip": 1.52,
+      "section_bytes": {
+        "secA_site_af": 3055989,
+        "secB_id": 4743773,
+        "secC_info": 10902973,
+        "secD_gt": 1340229
+      },
+      "index_bytes": 38880,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 2580480,
+      "bloom_stored_bytes": 2423163,
+      "train_secs": 0.5,
+      "encode_secs": 3.88,
+      "total_secs": 4.45,
+      "encode_mb_s": 45.51,
+      "decode_mb_s": 1225.8,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 4414188,
+          "compressed_bytes": 1123287,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 5689717,
+          "compressed_bytes": 852135,
+          "ratio": 6.68
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 5517735,
+          "compressed_bytes": 17639,
+          "ratio": 312.81
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 4414188,
+          "compressed_bytes": 1062928,
+          "ratio": 4.15
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 12983492,
+          "compressed_bytes": 4743773,
+          "ratio": 2.74
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 27588675,
+          "compressed_bytes": 1259615,
+          "ratio": 21.9
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 124421397,
+          "compressed_bytes": 10902973,
+          "ratio": 11.41
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 278778,
+          "compressed_bytes": 80614,
+          "ratio": 3.46
+        }
+      ]
+    },
+    {
+      "name": "nygc30x_chr22_3202s",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/nygc30x_chr22_3202s.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/nygc30x_chr22_3202s.vcf.ozl",
+      "contig": "chr22",
+      "num_samples": 3202,
+      "num_variants": 1066557,
+      "chunk_variants": 3072,
+      "num_chunks": 348,
+      "has_info": true,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 445701977,
+      "output_ozl_bytes": 98725731,
+      "ratio_vs_bgzip": 4.51,
+      "section_bytes": {
+        "secA_site_af": 3488733,
+        "secB_id": 3724197,
+        "secC_info": 44254167,
+        "secD_gt": 44846241
+      },
+      "index_bytes": 37584,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 2494464,
+      "bloom_stored_bytes": 2341330,
+      "train_secs": 3.67,
+      "encode_secs": 67.14,
+      "total_secs": 72.11,
+      "encode_mb_s": 28.78,
+      "decode_mb_s": 2318.46,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+zstd(9)",
+          "raw_bytes": 4266228,
+          "compressed_bytes": 1262983,
+          "ratio": 3.38
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 6148080,
+          "compressed_bytes": 1046559,
+          "ratio": 5.87
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 5332785,
+          "compressed_bytes": 17400,
+          "ratio": 306.48
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 4266228,
+          "compressed_bytes": 1161791,
+          "ratio": 3.67
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 17529346,
+          "compressed_bytes": 3724197,
+          "ratio": 4.71
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 854312157,
+          "compressed_bytes": 44838933,
+          "ratio": 19.05
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "zstd(15)",
+          "raw_bytes": 1134056839,
+          "compressed_bytes": 44254167,
+          "ratio": 25.63
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(6)",
+          "raw_bytes": 348,
+          "compressed_bytes": 7308,
+          "ratio": 0.05
+        }
+      ]
+    },
+    {
+      "name": "1kgp3_chr17_slim",
+      "format_version": 2,
+      "layout": "section-major",
+      "input_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr17.vcf.gz",
+      "output_path": "/home/antigravity/ozl-vcf/data/corpus/1kgp3_chr17_slim.vcf.ozl",
+      "contig": "17",
+      "num_samples": 2504,
+      "num_variants": 2329288,
+      "chunk_variants": 3072,
+      "num_chunks": 759,
+      "has_info": false,
+      "filter_vocab_size": 2,
+      "input_bgzip_bytes": 434623611,
+      "output_ozl_bytes": 84854048,
+      "ratio_vs_bgzip": 5.12,
+      "section_bytes": {
+        "secA_site_af": 6371956,
+        "secB_id": 10040135,
+        "secC_info": 0,
+        "secD_gt": 63223825
+      },
+      "index_bytes": 81972,
+      "bloom_shards": 16,
+      "bloom_raw_bytes": 5440512,
+      "bloom_stored_bytes": 5109663,
+      "train_secs": 1.05,
+      "encode_secs": 69.99,
+      "total_secs": 72.21,
+      "encode_mb_s": 21.02,
+      "decode_mb_s": 2249.85,
+      "streams": [
+        {
+          "index": 0,
+          "name": "pos",
+          "profile": "openzl_delta+partition_bitpack",
+          "raw_bytes": 9317152,
+          "compressed_bytes": 2371948,
+          "ratio": 3.93
+        },
+        {
+          "index": 1,
+          "name": "alleles",
+          "profile": "zstd(15)",
+          "raw_bytes": 11993141,
+          "compressed_bytes": 1797461,
+          "ratio": 6.67
+        },
+        {
+          "index": 2,
+          "name": "qual_filter",
+          "profile": "zstd(6)",
+          "raw_bytes": 11646440,
+          "compressed_bytes": 37190,
+          "ratio": 313.16
+        },
+        {
+          "index": 3,
+          "name": "af",
+          "profile": "openzl_tokenize+entropy",
+          "raw_bytes": 9317152,
+          "compressed_bytes": 2165357,
+          "ratio": 4.3
+        },
+        {
+          "index": 4,
+          "name": "id",
+          "profile": "zstd(15)",
+          "raw_bytes": 27519274,
+          "compressed_bytes": 10040135,
+          "ratio": 2.74
+        },
+        {
+          "index": 5,
+          "name": "gt",
+          "profile": "zstd(15)",
+          "raw_bytes": 1458134288,
+          "compressed_bytes": 60838942,
+          "ratio": 23.97
+        },
+        {
+          "index": 6,
+          "name": "info",
+          "profile": "empty",
+          "raw_bytes": 0,
+          "compressed_bytes": 0,
+          "ratio": 0
+        },
+        {
+          "index": 7,
+          "name": "gt_exc_fmt",
+          "profile": "zstd(15)",
+          "raw_bytes": 14861506,
+          "compressed_bytes": 2384883,
+          "ratio": 6.23
+        }
+      ]
+    }
+  ],
+  "semantic_verification": {
+    "passed": true,
+    "total_gt_cells_verified": 3464084,
+    "total_mismatches": 0,
+    "suites": [
+      {
+        "name": "semantic_torture (VCF 4.3 edge cases)",
+        "variants": 500,
+        "samples": 64,
+        "gtCells": 32000,
+        "gtExceptions": 17957,
+        "nonPassFilters": 400,
+        "extraFormatRows": 167,
+        "mismatches": 0,
+        "passed": true
+      },
+      {
+        "name": "1kgp3_chr17 (2,504s, BRCA1 20kb)",
+        "variants": 469,
+        "samples": 2504,
+        "gtCells": 1174376,
+        "gtExceptions": 8,
+        "nonPassFilters": 0,
+        "extraFormatRows": 0,
+        "mismatches": 0,
+        "passed": true
+      },
+      {
+        "name": "1kgp3_chr22_100s (100s, 50kb)",
+        "variants": 1636,
+        "samples": 100,
+        "gtCells": 163600,
+        "gtExceptions": 85,
+        "nonPassFilters": 0,
+        "extraFormatRows": 0,
+        "mismatches": 0,
+        "passed": true
+      },
+      {
+        "name": "nygc30x_chr22_3202s (3,202s GRCh38, 25kb)",
+        "variants": 654,
+        "samples": 3202,
+        "gtCells": 2094108,
+        "gtExceptions": 0,
+        "nonPassFilters": 654,
+        "extraFormatRows": 0,
+        "mismatches": 0,
+        "passed": true
+      }
+    ]
+  },
+  "browser_latency": {
+    "generated_at": "2026-12-24T04:08:42Z",
+    "network_profiles": {
+      "broadband_15ms": {
+        "label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+        "latency": 15,
+        "downloadThroughput": 13107200,
+        "uploadThroughput": 2621440
+      },
+      "mobile_120ms": {
+        "label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+        "latency": 120,
+        "downloadThroughput": 1310720,
+        "uploadThroughput": 262144
+      }
+    },
+    "runs": [
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "label": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "network": "broadband_15ms",
+        "network_label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+        "workloads": {
+          "pan_1mb": {
+            "ozl": {
+              "count": 34028,
+              "scanned": 34028,
+              "bytesTransferred": 104775,
+              "httpRequests": 1,
+              "fetchMs": 27.90000000037253,
+              "decodeMs": 29.5,
+              "regionsRequested": 1,
+              "uniqueChunks": 12,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 57.69999999925494
+            },
+            "tabix": {
+              "count": 34028,
+              "scanned": 34029,
+              "bytesTransferred": 1286015,
+              "httpRequests": 1,
+              "fetchMs": 133.39999999850988,
+              "decodeMs": 135.60000000149012,
+              "wallMs": 269
+            }
+          },
+          "rare_triage_5mb": {
+            "ozl": {
+              "count": 92158,
+              "scanned": 146351,
+              "bytesTransferred": 410894,
+              "httpRequests": 1,
+              "fetchMs": 58.59999999962747,
+              "decodeMs": 22.100000001490116,
+              "regionsRequested": 1,
+              "uniqueChunks": 48,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 83.19999999925494
+            },
+            "tabix": {
+              "count": 92158,
+              "scanned": 146352,
+              "bytesTransferred": 4582030,
+              "httpRequests": 1,
+              "fetchMs": 423,
+              "decodeMs": 429.7000000011176,
+              "wallMs": 852.7000000011176
+            }
+          },
+          "full_gt_50kb": {
+            "ozl": {
+              "count": 1365,
+              "scanned": 1365,
+              "bytesTransferred": 21649,
+              "httpRequests": 2,
+              "fetchMs": 22.800000000745058,
+              "decodeMs": 1.299999998882413,
+              "regionsRequested": 1,
+              "uniqueChunks": 2,
+              "coalescedRequests": 2,
+              "cacheHits": 0,
+              "wallMs": 24.5
+            },
+            "tabix": {
+              "count": 1365,
+              "scanned": 1366,
+              "bytesTransferred": 60331,
+              "httpRequests": 1,
+              "fetchMs": 22.699999999254942,
+              "decodeMs": 7.000000001862645,
+              "wallMs": 29.700000001117587
+            }
+          },
+          "rsid_lookup": {
+            "rsid": "rs5746647",
+            "rsid_warm": "rs200965182",
+            "ozl_cold": {
+              "found": true,
+              "pos": 17057138,
+              "bytesTransferred": 186430,
+              "httpRequests": 4,
+              "fetchMs": 74.29999999888241,
+              "decodeMs": 5.700000001117587,
+              "wallMs": 80.70000000111759
+            },
+            "ozl_warm": {
+              "found": true,
+              "pos": 22061326,
+              "bytesTransferred": 21741,
+              "httpRequests": 2,
+              "fetchMs": 40.600000001490116,
+              "decodeMs": 2.599999999627471,
+              "wallMs": 43.5
+            },
+            "tabix_sidecar_cold": {
+              "found": true,
+              "pos": 17057138,
+              "bytesTransferred": 640061,
+              "httpRequests": 2,
+              "fetchMs": 94.09999999776483,
+              "decodeMs": 32.100000001490116,
+              "wallMs": 126.40000000037253
+            },
+            "tabix_sidecar_warm": {
+              "found": true,
+              "pos": 22061326,
+              "bytesTransferred": 34606,
+              "httpRequests": 1,
+              "fetchMs": 21.399999998509884,
+              "decodeMs": 1.1000000014901161,
+              "wallMs": 22.5
+            }
+          },
+          "batch_100_regions": {
+            "ozl": {
+              "count": 3472,
+              "bytesTransferred": 171349,
+              "httpRequests": 1,
+              "fetchMs": 34.80000000074506,
+              "decodeMs": 9.899999998509884,
+              "regionsRequested": 100,
+              "uniqueChunks": 20,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 44.90000000037253
+            },
+            "tabix": {
+              "count": 3472,
+              "bytesTransferred": 10430120,
+              "httpRequests": 97,
+              "fetchMs": 3520.5,
+              "decodeMs": 410.2999999988824,
+              "wallMs": 605.0999999996275
+            }
+          }
+        },
+        "cold_open_plus_pan1mb": {
+          "ozl_open_ms": 175.09999999962747,
+          "ozl_open_bytes": 104416,
+          "ozl_pan_ms": 64.5,
+          "ozl_total_cold_ms": 239.59999999962747,
+          "ozl_pan_bytes": 68311,
+          "ozl_pan_reqs": 1,
+          "tabix_open_ms": 80.5,
+          "tabix_pan_ms": 189.59999999962747,
+          "tabix_total_cold_ms": 270.09999999962747,
+          "tabix_pan_bytes": 854315,
+          "tabix_pan_reqs": 1
+        }
+      },
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "label": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "network": "mobile_120ms",
+        "network_label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+        "workloads": {
+          "pan_1mb": {
+            "ozl": {
+              "count": 34028,
+              "scanned": 34028,
+              "bytesTransferred": 104775,
+              "httpRequests": 1,
+              "fetchMs": 213.59999999962747,
+              "decodeMs": 21.59999999962747,
+              "regionsRequested": 1,
+              "uniqueChunks": 12,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 235.39999999850988
+            },
+            "tabix": {
+              "count": 34028,
+              "scanned": 34029,
+              "bytesTransferred": 1286015,
+              "httpRequests": 1,
+              "fetchMs": 1163,
+              "decodeMs": 115.60000000149012,
+              "wallMs": 1278.6000000014901
+            }
+          },
+          "rare_triage_5mb": {
+            "ozl": {
+              "count": 92158,
+              "scanned": 146351,
+              "bytesTransferred": 410894,
+              "httpRequests": 1,
+              "fetchMs": 456.40000000037253,
+              "decodeMs": 23.200000001117587,
+              "regionsRequested": 1,
+              "uniqueChunks": 48,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 483.69999999925494
+            },
+            "tabix": {
+              "count": 92158,
+              "scanned": 146352,
+              "bytesTransferred": 4582030,
+              "httpRequests": 1,
+              "fetchMs": 3804.7999999988824,
+              "decodeMs": 492.30000000074506,
+              "wallMs": 4297.199999999255
+            }
+          },
+          "full_gt_50kb": {
+            "ozl": {
+              "count": 1365,
+              "scanned": 1365,
+              "bytesTransferred": 21649,
+              "httpRequests": 2,
+              "fetchMs": 142,
+              "decodeMs": 1.6000000014901161,
+              "regionsRequested": 1,
+              "uniqueChunks": 2,
+              "coalescedRequests": 2,
+              "cacheHits": 0,
+              "wallMs": 143.80000000074506
+            },
+            "tabix": {
+              "count": 1365,
+              "scanned": 1366,
+              "bytesTransferred": 60331,
+              "httpRequests": 1,
+              "fetchMs": 172.89999999850988,
+              "decodeMs": 7.600000001490116,
+              "wallMs": 180.5
+            }
+          },
+          "rsid_lookup": {
+            "rsid": "rs5746647",
+            "rsid_warm": "rs200965182",
+            "ozl_cold": {
+              "found": true,
+              "pos": 17057138,
+              "bytesTransferred": 186430,
+              "httpRequests": 4,
+              "fetchMs": 525.6000000014901,
+              "decodeMs": 5.999999998137355,
+              "wallMs": 532.1000000014901
+            },
+            "ozl_warm": {
+              "found": true,
+              "pos": 22061326,
+              "bytesTransferred": 21741,
+              "httpRequests": 2,
+              "fetchMs": 266.30000000074506,
+              "decodeMs": 3.199999999254942,
+              "wallMs": 269.69999999925494
+            },
+            "tabix_sidecar_cold": {
+              "found": true,
+              "pos": 17057138,
+              "bytesTransferred": 640061,
+              "httpRequests": 2,
+              "fetchMs": 757.6000000014901,
+              "decodeMs": 28.499999998137355,
+              "wallMs": 786.3000000007451
+            },
+            "tabix_sidecar_warm": {
+              "found": true,
+              "pos": 22061326,
+              "bytesTransferred": 34606,
+              "httpRequests": 1,
+              "fetchMs": 151.2999999988824,
+              "decodeMs": 1.1000000014901161,
+              "wallMs": 152.40000000037253
+            }
+          },
+          "batch_100_regions": {
+            "ozl": {
+              "count": 3472,
+              "bytesTransferred": 171349,
+              "httpRequests": 1,
+              "fetchMs": 264.2999999988824,
+              "decodeMs": 5.900000000372529,
+              "regionsRequested": 100,
+              "uniqueChunks": 20,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 270.40000000037253
+            },
+            "tabix": {
+              "count": 3472,
+              "bytesTransferred": 10430120,
+              "httpRequests": 97,
+              "fetchMs": 26254.600000012666,
+              "decodeMs": 806.1999999973923,
+              "wallMs": 3827.800000000745
+            }
+          }
+        },
+        "cold_open_plus_pan1mb": {
+          "ozl_open_ms": 1454.2000000011176,
+          "ozl_open_bytes": 104416,
+          "ozl_pan_ms": 217.90000000037253,
+          "ozl_total_cold_ms": 1672.1000000014901,
+          "ozl_pan_bytes": 68311,
+          "ozl_pan_reqs": 1,
+          "tabix_open_ms": 455.7999999988824,
+          "tabix_pan_ms": 880.5,
+          "tabix_total_cold_ms": 1336.2999999988824,
+          "tabix_pan_bytes": 854315,
+          "tabix_pan_reqs": 1
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "label": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "network": "broadband_15ms",
+        "network_label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+        "workloads": {
+          "pan_1mb": {
+            "ozl": {
+              "count": 27691,
+              "scanned": 27691,
+              "bytesTransferred": 82956,
+              "httpRequests": 1,
+              "fetchMs": 26.699999999254942,
+              "decodeMs": 20.09999999962747,
+              "regionsRequested": 1,
+              "uniqueChunks": 10,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 47.09999999962747
+            },
+            "tabix": {
+              "count": 27691,
+              "scanned": 27691,
+              "bytesTransferred": 5322828,
+              "httpRequests": 2,
+              "fetchMs": 514,
+              "decodeMs": 1997.6000000014901,
+              "wallMs": 2511.60000000149
+            }
+          },
+          "rare_triage_5mb": {
+            "ozl": {
+              "count": 86705,
+              "scanned": 128764,
+              "bytesTransferred": 345779,
+              "httpRequests": 1,
+              "fetchMs": 49.29999999888241,
+              "decodeMs": 19.600000001490116,
+              "regionsRequested": 1,
+              "uniqueChunks": 42,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 71.09999999962747
+            },
+            "tabix": {
+              "count": 86705,
+              "scanned": 128765,
+              "bytesTransferred": 23148892,
+              "httpRequests": 5,
+              "fetchMs": 9003.60000000149,
+              "decodeMs": 1158.7999999988824,
+              "wallMs": 10162.400000000373
+            }
+          },
+          "full_gt_50kb": {
+            "ozl": {
+              "count": 1252,
+              "scanned": 1252,
+              "bytesTransferred": 79065,
+              "httpRequests": 2,
+              "fetchMs": 26.799999998882413,
+              "decodeMs": 3.700000001117587,
+              "regionsRequested": 1,
+              "uniqueChunks": 1,
+              "coalescedRequests": 2,
+              "cacheHits": 0,
+              "wallMs": 30.800000000745058
+            },
+            "tabix": {
+              "count": 1252,
+              "scanned": 1252,
+              "bytesTransferred": 393835,
+              "httpRequests": 1,
+              "fetchMs": 55.19999999925494,
+              "decodeMs": 34.40000000037253,
+              "wallMs": 89.70000000111759
+            }
+          },
+          "rsid_lookup": {
+            "rsid": "rs1799950",
+            "rsid_warm": "rs531230798",
+            "ozl_cold": {
+              "found": true,
+              "pos": 41246481,
+              "bytesTransferred": 340640,
+              "httpRequests": 3,
+              "fetchMs": 89.29999999888241,
+              "decodeMs": 6.300000000745058,
+              "wallMs": 96.30000000074506
+            },
+            "ozl_warm": {
+              "found": true,
+              "pos": 9493,
+              "bytesTransferred": 34798,
+              "httpRequests": 3,
+              "fetchMs": 42.30000000074506,
+              "decodeMs": 4.099999999627471,
+              "wallMs": 46.90000000037253
+            },
+            "tabix_sidecar_cold": {
+              "found": true,
+              "pos": 41246481,
+              "bytesTransferred": 1397070,
+              "httpRequests": 2,
+              "fetchMs": 231.60000000149012,
+              "decodeMs": 58.5,
+              "wallMs": 290.2000000011176
+            },
+            "tabix_sidecar_warm": {
+              "found": true,
+              "pos": 9493,
+              "bytesTransferred": 184497,
+              "httpRequests": 1,
+              "fetchMs": 35.100000001490116,
+              "decodeMs": 14.999999998137355,
+              "wallMs": 50.19999999925494
+            }
+          },
+          "batch_100_regions": {
+            "ozl": {
+              "count": 4265,
+              "bytesTransferred": 187804,
+              "httpRequests": 1,
+              "fetchMs": 35.29999999888241,
+              "decodeMs": 12.900000000372529,
+              "regionsRequested": 100,
+              "uniqueChunks": 23,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 48.29999999888241
+            },
+            "tabix": {
+              "count": 4265,
+              "bytesTransferred": 16916355,
+              "httpRequests": 115,
+              "fetchMs": 7505.0999999940395,
+              "decodeMs": 1209.0999999940395,
+              "wallMs": 1348.5
+            }
+          }
+        },
+        "cold_open_plus_pan1mb": {
+          "ozl_open_ms": 173.2000000011176,
+          "ozl_open_bytes": 147508,
+          "ozl_pan_ms": 73.59999999962747,
+          "ozl_total_cold_ms": 246.80000000074506,
+          "ozl_pan_bytes": 83188,
+          "ozl_pan_reqs": 1,
+          "tabix_open_ms": 85,
+          "tabix_pan_ms": 1246,
+          "tabix_total_cold_ms": 1331,
+          "tabix_pan_bytes": 5359283,
+          "tabix_pan_reqs": 2
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "label": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "network": "mobile_120ms",
+        "network_label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+        "workloads": {
+          "pan_1mb": {
+            "ozl": {
+              "count": 27691,
+              "scanned": 27691,
+              "bytesTransferred": 82956,
+              "httpRequests": 1,
+              "fetchMs": 189.19999999925494,
+              "decodeMs": 14.099999999627471,
+              "regionsRequested": 1,
+              "uniqueChunks": 10,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 203.5
+            },
+            "tabix": {
+              "count": 27691,
+              "scanned": 27691,
+              "bytesTransferred": 5322828,
+              "httpRequests": 2,
+              "fetchMs": 4497.799999998882,
+              "decodeMs": 719.8000000007451,
+              "wallMs": 5217.5999999996275
+            }
+          },
+          "rare_triage_5mb": {
+            "ozl": {
+              "count": 86705,
+              "scanned": 128764,
+              "bytesTransferred": 345779,
+              "httpRequests": 1,
+              "fetchMs": 399.59999999962747,
+              "decodeMs": 23.300000000745058,
+              "regionsRequested": 1,
+              "uniqueChunks": 42,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 424.7999999988824
+            },
+            "tabix": {
+              "count": 86705,
+              "scanned": 128765,
+              "bytesTransferred": 23148892,
+              "httpRequests": 5,
+              "fetchMs": 32057.400000000373,
+              "decodeMs": 0,
+              "wallMs": 21926.400000000373
+            }
+          },
+          "full_gt_50kb": {
+            "ozl": {
+              "count": 1252,
+              "scanned": 1252,
+              "bytesTransferred": 79065,
+              "httpRequests": 2,
+              "fetchMs": 190.30000000074506,
+              "decodeMs": 4.199999999254942,
+              "regionsRequested": 1,
+              "uniqueChunks": 1,
+              "coalescedRequests": 2,
+              "cacheHits": 0,
+              "wallMs": 194.69999999925494
+            },
+            "tabix": {
+              "count": 1252,
+              "scanned": 1252,
+              "bytesTransferred": 393835,
+              "httpRequests": 1,
+              "fetchMs": 435.69999999925494,
+              "decodeMs": 129.90000000223517,
+              "wallMs": 565.7000000011176
+            }
+          },
+          "rsid_lookup": {
+            "rsid": "rs1799950",
+            "rsid_warm": "rs531230798",
+            "ozl_cold": {
+              "found": true,
+              "pos": 41246481,
+              "bytesTransferred": 340640,
+              "httpRequests": 3,
+              "fetchMs": 637.2000000011176,
+              "decodeMs": 6,
+              "wallMs": 643.9000000003725
+            },
+            "ozl_warm": {
+              "found": true,
+              "pos": 9493,
+              "bytesTransferred": 34798,
+              "httpRequests": 3,
+              "fetchMs": 275.5,
+              "decodeMs": 2.800000000745058,
+              "wallMs": 278.7000000011176
+            },
+            "tabix_sidecar_cold": {
+              "found": true,
+              "pos": 41246481,
+              "bytesTransferred": 1397070,
+              "httpRequests": 2,
+              "fetchMs": 1381.0999999996275,
+              "decodeMs": 71.60000000149012,
+              "wallMs": 1452.9000000003725
+            },
+            "tabix_sidecar_warm": {
+              "found": true,
+              "pos": 9493,
+              "bytesTransferred": 184497,
+              "httpRequests": 1,
+              "fetchMs": 274.2000000011176,
+              "decodeMs": 14.699999999254942,
+              "wallMs": 289
+            }
+          },
+          "batch_100_regions": {
+            "ozl": {
+              "count": 4265,
+              "bytesTransferred": 187804,
+              "httpRequests": 1,
+              "fetchMs": 273.59999999962747,
+              "decodeMs": 9.600000001490116,
+              "regionsRequested": 100,
+              "uniqueChunks": 23,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 283.40000000037253
+            },
+            "tabix": {
+              "count": 4265,
+              "bytesTransferred": 16916355,
+              "httpRequests": 115,
+              "fetchMs": 75122.80000001192,
+              "decodeMs": 4301.600000005215,
+              "wallMs": 11817.599999999627
+            }
+          }
+        },
+        "cold_open_plus_pan1mb": {
+          "ozl_open_ms": 1495,
+          "ozl_open_bytes": 147508,
+          "ozl_pan_ms": 232.09999999962747,
+          "ozl_total_cold_ms": 1727.0999999996275,
+          "ozl_pan_bytes": 83188,
+          "ozl_pan_reqs": 1,
+          "tabix_open_ms": 507.69999999925494,
+          "tabix_pan_ms": 5241.5,
+          "tabix_total_cold_ms": 5749.199999999255,
+          "tabix_pan_bytes": 5359283,
+          "tabix_pan_reqs": 2
+        }
+      },
+      {
+        "dataset": "nygc30x_chr22_3202s",
+        "label": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+        "samples": 3202,
+        "network": "broadband_15ms",
+        "network_label": "Fast Broadband (100 Mbps, 15 ms RTT)",
+        "workloads": {
+          "pan_1mb": {
+            "ozl": {
+              "count": 36658,
+              "scanned": 36658,
+              "bytesTransferred": 125878,
+              "httpRequests": 1,
+              "fetchMs": 30.200000001117587,
+              "decodeMs": 24.59999999962747,
+              "regionsRequested": 1,
+              "uniqueChunks": 13,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 55.09999999962747
+            },
+            "tabix": {
+              "count": 36658,
+              "scanned": 36660,
+              "bytesTransferred": 16942998,
+              "httpRequests": 5,
+              "fetchMs": 3536.4999999981374,
+              "decodeMs": 0,
+              "wallMs": 3107.5999999996275
+            }
+          },
+          "rare_triage_5mb": {
+            "ozl": {
+              "count": 72835,
+              "scanned": 147893,
+              "bytesTransferred": 487834,
+              "httpRequests": 1,
+              "fetchMs": 71.19999999925494,
+              "decodeMs": 41.3000000026077,
+              "regionsRequested": 1,
+              "uniqueChunks": 49,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 114.90000000037253
+            },
+            "tabix": {
+              "count": 72835,
+              "scanned": 147893,
+              "bytesTransferred": 63869325,
+              "httpRequests": 13,
+              "fetchMs": 54541.599999997765,
+              "decodeMs": 0,
+              "wallMs": 20943.800000000745
+            }
+          },
+          "full_gt_50kb": {
+            "ozl": {
+              "count": 1278,
+              "scanned": 1278,
+              "bytesTransferred": 166203,
+              "httpRequests": 2,
+              "fetchMs": 34.90000000037253,
+              "decodeMs": 5.999999998137355,
+              "regionsRequested": 1,
+              "uniqueChunks": 1,
+              "coalescedRequests": 2,
+              "cacheHits": 0,
+              "wallMs": 41.19999999925494
+            },
+            "tabix": {
+              "count": 1278,
+              "scanned": 1278,
+              "bytesTransferred": 871483,
+              "httpRequests": 1,
+              "fetchMs": 97.19999999925494,
+              "decodeMs": 445.50000000186265,
+              "wallMs": 542.8000000007451
+            }
+          },
+          "batch_100_regions": {
+            "ozl": {
+              "count": 4254,
+              "bytesTransferred": 231013,
+              "httpRequests": 1,
+              "fetchMs": 39.899999998509884,
+              "decodeMs": 12.400000000372529,
+              "regionsRequested": 100,
+              "uniqueChunks": 23,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 52.69999999925494
+            },
+            "tabix": {
+              "count": 4254,
+              "bytesTransferred": 36036906,
+              "httpRequests": 156,
+              "fetchMs": 19665.899999992922,
+              "decodeMs": 3236.2000000011176,
+              "wallMs": 3089.2000000011176
+            }
+          }
+        },
+        "cold_open_plus_pan1mb": {
+          "ozl_open_ms": 173.89999999850988,
+          "ozl_open_bytes": 103120,
+          "ozl_pan_ms": 91.59999999962747,
+          "ozl_total_cold_ms": 265.49999999813735,
+          "ozl_pan_bytes": 109160,
+          "ozl_pan_reqs": 1,
+          "tabix_open_ms": 89.59999999962747,
+          "tabix_pan_ms": 2733,
+          "tabix_total_cold_ms": 2822.5999999996275,
+          "tabix_pan_bytes": 12590797,
+          "tabix_pan_reqs": 3
+        }
+      },
+      {
+        "dataset": "nygc30x_chr22_3202s",
+        "label": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+        "samples": 3202,
+        "network": "mobile_120ms",
+        "network_label": "High-Latency Mobile (10 Mbps, 120 ms RTT)",
+        "workloads": {
+          "pan_1mb": {
+            "ozl": {
+              "count": 36658,
+              "scanned": 36658,
+              "bytesTransferred": 125878,
+              "httpRequests": 1,
+              "fetchMs": 226.7999999988824,
+              "decodeMs": 26.40000000037253,
+              "regionsRequested": 1,
+              "uniqueChunks": 13,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 253.5
+            },
+            "tabix": {
+              "count": 36658,
+              "scanned": 36660,
+              "bytesTransferred": 16942998,
+              "httpRequests": 5,
+              "fetchMs": 25302.800000000745,
+              "decodeMs": 0,
+              "wallMs": 14656
+            }
+          },
+          "rare_triage_5mb": {
+            "ozl": {
+              "count": 72835,
+              "scanned": 147893,
+              "bytesTransferred": 487834,
+              "httpRequests": 1,
+              "fetchMs": 512.5999999996275,
+              "decodeMs": 22.799999998882413,
+              "regionsRequested": 1,
+              "uniqueChunks": 49,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 537.6999999992549
+            },
+            "tabix": {
+              "count": 72835,
+              "scanned": 147893,
+              "bytesTransferred": 63869325,
+              "httpRequests": 13,
+              "fetchMs": 216639.3000000026,
+              "decodeMs": 0,
+              "wallMs": 57033.20000000112
+            }
+          },
+          "full_gt_50kb": {
+            "ozl": {
+              "count": 1278,
+              "scanned": 1278,
+              "bytesTransferred": 166203,
+              "httpRequests": 2,
+              "fetchMs": 344.5,
+              "decodeMs": 5.400000000372529,
+              "regionsRequested": 1,
+              "uniqueChunks": 1,
+              "coalescedRequests": 2,
+              "cacheHits": 0,
+              "wallMs": 350.3999999985099
+            },
+            "tabix": {
+              "count": 1278,
+              "scanned": 1278,
+              "bytesTransferred": 871483,
+              "httpRequests": 1,
+              "fetchMs": 814.2000000011176,
+              "decodeMs": 62.499999998137355,
+              "wallMs": 876.8000000007451
+            }
+          },
+          "batch_100_regions": {
+            "ozl": {
+              "count": 4254,
+              "bytesTransferred": 231013,
+              "httpRequests": 1,
+              "fetchMs": 305,
+              "decodeMs": 12.5,
+              "regionsRequested": 100,
+              "uniqueChunks": 23,
+              "coalescedRequests": 1,
+              "cacheHits": 0,
+              "wallMs": 317.69999999925494
+            },
+            "tabix": {
+              "count": 4254,
+              "bytesTransferred": 37219025,
+              "httpRequests": 158,
+              "fetchMs": 173012.0999999866,
+              "decodeMs": 11946.900000000373,
+              "wallMs": 23972.099999999627
+            }
+          }
+        },
+        "cold_open_plus_pan1mb": {
+          "ozl_open_ms": 1462,
+          "ozl_open_bytes": 103120,
+          "ozl_pan_ms": 269.40000000037253,
+          "ozl_total_cold_ms": 1731.4000000003725,
+          "ozl_pan_bytes": 109160,
+          "ozl_pan_reqs": 1,
+          "tabix_open_ms": 479.09999999962747,
+          "tabix_pan_ms": 11848.400000000373,
+          "tabix_total_cold_ms": 12327.5,
+          "tabix_pan_bytes": 12590797,
+          "tabix_pan_reqs": 3
+        }
+      }
+    ]
+  },
+  "hosting_cost": {
+    "pricing": {
+      "cloudflare_r2": {
+        "name": "Cloudflare R2",
+        "storagePerGbMonth": 0.015,
+        "getPerMillion": 0.36,
+        "egressPerGb": 0
+      },
+      "aws_s3_cloudfront": {
+        "name": "AWS S3 + CloudFront",
+        "storagePerGbMonth": 0.023,
+        "getPerMillion": 0.4,
+        "egressPerGb": 0.085
+      }
+    },
+    "per_1k_queries": [
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "datasetLabel": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "workload": "1 Mb Pan (site/AF)",
+        "ozlBytes": 104775,
+        "ozlReqs": 1,
+        "tabixBytes": 1286015,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.09757932275533676
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 1.1976948007941246
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.008694242434203624,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.008294242434203625,
+            "gbPer1k": 0.09757932275533676
+          },
+          "tabix": {
+            "totalUsd": 0.1022040580675006,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.1018040580675006,
+            "gbPer1k": 1.1976948007941246
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "datasetLabel": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "workload": "5 Mb Rare Triage",
+        "ozlBytes": 410894,
+        "ozlReqs": 1,
+        "tabixBytes": 4582030,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.38267485797405243
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 4.267347976565361
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.032927362927794454,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.032527362927794456,
+            "gbPer1k": 0.38267485797405243
+          },
+          "tabix": {
+            "totalUsd": 0.3631245780080557,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.3627245780080557,
+            "gbPer1k": 4.267347976565361
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "datasetLabel": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "workload": "50 kb Full Genotypes",
+        "ozlBytes": 21649,
+        "ozlReqs": 2,
+        "tabixBytes": 60331,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.0007199999999999999,
+            "reqCostUsd": 0.0007199999999999999,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.020162202417850494
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.056187622249126434
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.0025137872055172924,
+            "reqCostUsd": 0.0008,
+            "egressCostUsd": 0.0017137872055172922,
+            "gbPer1k": 0.020162202417850494
+          },
+          "tabix": {
+            "totalUsd": 0.005175947891175747,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.004775947891175747,
+            "gbPer1k": 0.056187622249126434
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "datasetLabel": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "workload": "100-Region Exon Batch",
+        "ozlBytes": 171349,
+        "ozlReqs": 1,
+        "tabixBytes": 10430120,
+        "tabixReqs": 97,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.15958119183778763
+          },
+          "tabix": {
+            "totalUsd": 0.03492,
+            "reqCostUsd": 0.03492,
+            "egressCostUsd": 0,
+            "gbPer1k": 9.713806211948395
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.01396440130621195,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.01356440130621195,
+            "gbPer1k": 0.15958119183778763
+          },
+          "tabix": {
+            "totalUsd": 0.8644735280156137,
+            "reqCostUsd": 0.0388,
+            "egressCostUsd": 0.8256735280156137,
+            "gbPer1k": 9.713806211948395
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr22_100s",
+        "datasetLabel": "1000G Phase 3 chr22 (100 samples)",
+        "samples": 100,
+        "workload": "rsID Lookup (rs5746647, warm)",
+        "ozlBytes": 21741,
+        "ozlReqs": 2,
+        "tabixBytes": 34606,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.0007199999999999999,
+            "reqCostUsd": 0.0007199999999999999,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.02024788409471512
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.03222934901714325
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.0025210701480507854,
+            "reqCostUsd": 0.0008,
+            "egressCostUsd": 0.0017210701480507853,
+            "gbPer1k": 0.02024788409471512
+          },
+          "tabix": {
+            "totalUsd": 0.0031394946664571764,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.002739494666457176,
+            "gbPer1k": 0.03222934901714325
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "datasetLabel": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "workload": "1 Mb Pan (site/AF)",
+        "ozlBytes": 82956,
+        "ozlReqs": 1,
+        "tabixBytes": 5322828,
+        "tabixReqs": 2,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.07725879549980164
+          },
+          "tabix": {
+            "totalUsd": 0.0007199999999999999,
+            "reqCostUsd": 0.0007199999999999999,
+            "egressCostUsd": 0,
+            "gbPer1k": 4.957269877195358
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.00696699761748314,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.00656699761748314,
+            "gbPer1k": 0.07725879549980164
+          },
+          "tabix": {
+            "totalUsd": 0.42216793956160553,
+            "reqCostUsd": 0.0008,
+            "egressCostUsd": 0.4213679395616055,
+            "gbPer1k": 4.957269877195358
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "datasetLabel": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "workload": "5 Mb Rare Triage",
+        "ozlBytes": 345779,
+        "ozlReqs": 1,
+        "tabixBytes": 23148892,
+        "tabixReqs": 5,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.32203178852796555
+          },
+          "tabix": {
+            "totalUsd": 0.0018,
+            "reqCostUsd": 0.0018,
+            "egressCostUsd": 0,
+            "gbPer1k": 21.559085696935654
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.027772702024877076,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.027372702024877075,
+            "gbPer1k": 0.32203178852796555
+          },
+          "tabix": {
+            "totalUsd": 1.8345222842395308,
+            "reqCostUsd": 0.002,
+            "egressCostUsd": 1.8325222842395308,
+            "gbPer1k": 21.559085696935654
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "datasetLabel": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "workload": "50 kb Full Genotypes",
+        "ozlBytes": 79065,
+        "ozlReqs": 2,
+        "tabixBytes": 393835,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.0007199999999999999,
+            "reqCostUsd": 0.0007199999999999999,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.07363501936197281
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.366787426173687
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.00705897664576769,
+            "reqCostUsd": 0.0008,
+            "egressCostUsd": 0.00625897664576769,
+            "gbPer1k": 0.07363501936197281
+          },
+          "tabix": {
+            "totalUsd": 0.0315769312247634,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.031176931224763397,
+            "gbPer1k": 0.366787426173687
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "datasetLabel": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "workload": "100-Region Exon Batch",
+        "ozlBytes": 187804,
+        "ozlReqs": 1,
+        "tabixBytes": 16916355,
+        "tabixReqs": 115,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.17490610480308533
+          },
+          "tabix": {
+            "totalUsd": 0.0414,
+            "reqCostUsd": 0.0414,
+            "egressCostUsd": 0,
+            "gbPer1k": 15.754583291709423
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.015267018908262254,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.014867018908262255,
+            "gbPer1k": 0.17490610480308533
+          },
+          "tabix": {
+            "totalUsd": 1.385139579795301,
+            "reqCostUsd": 0.046000000000000006,
+            "egressCostUsd": 1.339139579795301,
+            "gbPer1k": 15.754583291709423
+          }
+        }
+      },
+      {
+        "dataset": "1kgp3_chr17_2504s",
+        "datasetLabel": "1000G Phase 3 chr17 (2,504 samples)",
+        "samples": 2504,
+        "workload": "rsID Lookup (rs1799950, warm)",
+        "ozlBytes": 34798,
+        "ozlReqs": 3,
+        "tabixBytes": 184497,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00108,
+            "reqCostUsd": 0.00108,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.03240816295146942
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.17182622104883194
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.0039546938508749005,
+            "reqCostUsd": 0.0012000000000000001,
+            "egressCostUsd": 0.002754693850874901,
+            "gbPer1k": 0.03240816295146942
+          },
+          "tabix": {
+            "totalUsd": 0.015005228789150716,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.014605228789150717,
+            "gbPer1k": 0.17182622104883194
+          }
+        }
+      },
+      {
+        "dataset": "nygc30x_chr22_3202s",
+        "datasetLabel": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+        "samples": 3202,
+        "workload": "1 Mb Pan (site/AF)",
+        "ozlBytes": 125878,
+        "ozlReqs": 1,
+        "tabixBytes": 16942998,
+        "tabixReqs": 5,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.1172330230474472
+          },
+          "tabix": {
+            "totalUsd": 0.0018,
+            "reqCostUsd": 0.0018,
+            "egressCostUsd": 0,
+            "gbPer1k": 15.779396519064903
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.010364806959033012,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.009964806959033012,
+            "gbPer1k": 0.1172330230474472
+          },
+          "tabix": {
+            "totalUsd": 1.3432487041205168,
+            "reqCostUsd": 0.002,
+            "egressCostUsd": 1.3412487041205168,
+            "gbPer1k": 15.779396519064903
+          }
+        }
+      },
+      {
+        "dataset": "nygc30x_chr22_3202s",
+        "datasetLabel": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+        "samples": 3202,
+        "workload": "5 Mb Rare Triage",
+        "ozlBytes": 487834,
+        "ozlReqs": 1,
+        "tabixBytes": 63869325,
+        "tabixReqs": 13,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.45433081686496735
+          },
+          "tabix": {
+            "totalUsd": 0.004679999999999999,
+            "reqCostUsd": 0.004679999999999999,
+            "egressCostUsd": 0,
+            "gbPer1k": 59.48294419795275
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.03901811943352222,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.038618119433522224,
+            "gbPer1k": 0.45433081686496735
+          },
+          "tabix": {
+            "totalUsd": 5.061250256825984,
+            "reqCostUsd": 0.0052,
+            "egressCostUsd": 5.0560502568259835,
+            "gbPer1k": 59.48294419795275
+          }
+        }
+      },
+      {
+        "dataset": "nygc30x_chr22_3202s",
+        "datasetLabel": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+        "samples": 3202,
+        "workload": "50 kb Full Genotypes",
+        "ozlBytes": 166203,
+        "ozlReqs": 2,
+        "tabixBytes": 871483,
+        "tabixReqs": 1,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.0007199999999999999,
+            "reqCostUsd": 0.0007199999999999999,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.15478860586881638
+          },
+          "tabix": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.8116317912936211
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.013957031498849394,
+            "reqCostUsd": 0.0008,
+            "egressCostUsd": 0.013157031498849394,
+            "gbPer1k": 0.15478860586881638
+          },
+          "tabix": {
+            "totalUsd": 0.06938870225995779,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.06898870225995779,
+            "gbPer1k": 0.8116317912936211
+          }
+        }
+      },
+      {
+        "dataset": "nygc30x_chr22_3202s",
+        "datasetLabel": "1000G 30x NYGC GRCh38 chr22 (3,202 samples)",
+        "samples": 3202,
+        "workload": "100-Region Exon Batch",
+        "ozlBytes": 231013,
+        "ozlReqs": 1,
+        "tabixBytes": 36036906,
+        "tabixReqs": 156,
+        "r2": {
+          "ozl": {
+            "totalUsd": 0.00035999999999999997,
+            "reqCostUsd": 0.00035999999999999997,
+            "egressCostUsd": 0,
+            "gbPer1k": 0.21514762192964554
+          },
+          "tabix": {
+            "totalUsd": 0.056159999999999995,
+            "reqCostUsd": 0.056159999999999995,
+            "egressCostUsd": 0,
+            "gbPer1k": 33.561984077095985
+          }
+        },
+        "s3cf": {
+          "ozl": {
+            "totalUsd": 0.018687547864019872,
+            "reqCostUsd": 0.0004,
+            "egressCostUsd": 0.01828754786401987,
+            "gbPer1k": 0.21514762192964554
+          },
+          "tabix": {
+            "totalUsd": 2.9151686465531585,
+            "reqCostUsd": 0.062400000000000004,
+            "egressCostUsd": 2.8527686465531588,
+            "gbPer1k": 33.561984077095985
+          }
+        }
+      }
+    ]
+  }
+}

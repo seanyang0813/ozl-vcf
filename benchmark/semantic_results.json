@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "total_gt_cells_verified": 3464084,
+  "total_mismatches": 0,
+  "suites": [
+    {
+      "name": "semantic_torture (VCF 4.3 edge cases)",
+      "variants": 500,
+      "samples": 64,
+      "gtCells": 32000,
+      "gtExceptions": 17957,
+      "nonPassFilters": 400,
+      "extraFormatRows": 167,
+      "mismatches": 0,
+      "passed": true
+    },
+    {
+      "name": "1kgp3_chr17 (2,504s, BRCA1 20kb)",
+      "variants": 469,
+      "samples": 2504,
+      "gtCells": 1174376,
+      "gtExceptions": 8,
+      "nonPassFilters": 0,
+      "extraFormatRows": 0,
+      "mismatches": 0,
+      "passed": true
+    },
+    {
+      "name": "1kgp3_chr22_100s (100s, 50kb)",
+      "variants": 1636,
+      "samples": 100,
+      "gtCells": 163600,
+      "gtExceptions": 85,
+      "nonPassFilters": 0,
+      "extraFormatRows": 0,
+      "mismatches": 0,
+      "passed": true
+    },
+    {
+      "name": "nygc30x_chr22_3202s (3,202s GRCh38, 25kb)",
+      "variants": 654,
+      "samples": 3202,
+      "gtCells": 2094108,
+      "gtExceptions": 0,
+      "nonPassFilters": 654,
+      "extraFormatRows": 0,
+      "mismatches": 0,
+      "passed": true
+    }
+  ]
+}
