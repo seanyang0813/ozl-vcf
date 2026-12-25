@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ozl_vcf {
 
@@ -9,6 +10,7 @@ struct PackOptions {
     std::string input_path;
     std::string output_path;
     std::string benchmark_json_path;
+    std::vector<std::string> hot_info_keys;
     uint32_t chunk_size = 3072;
     uint32_t train_chunks = 10;
     uint32_t threads = 4;

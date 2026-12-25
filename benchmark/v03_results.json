@@ -1,0 +1,220 @@
+{
+  "generatedAt": "2026-12-25T17:32:00.873Z",
+  "storageMatrix": [
+    {
+      "id": "clinvar_chr17",
+      "label": "ClinVar GRCh37 chr17 (279k variants, 0 samples, sites-only)",
+      "bgzipBytes": 12627276,
+      "bgzipFiles": 2,
+      "bcfBytes": 14251174,
+      "bcfFiles": 2,
+      "vczBytes": 10315363,
+      "vczFiles": 12710,
+      "ozlBytes": 9848521,
+      "ozlFiles": 1,
+      "ozlRatioVsBgzip": 1.28,
+      "sectionBytes": {
+        "secA_site_af": 787984,
+        "secA2_hot_info": 1189228,
+        "secB_id": 870471,
+        "secC_info": 6366884,
+        "secD_gt": 0
+      }
+    },
+    {
+      "id": "1kgp3_chr22_100s",
+      "label": "1000G Phase 3 chr22 (100 samples, 1.10M variants)",
+      "bgzipBytes": 34203317,
+      "bgzipFiles": 2,
+      "bcfBytes": 33672111,
+      "bcfFiles": 2,
+      "vczBytes": 32693132,
+      "vczFiles": 38304,
+      "ozlBytes": 22507461,
+      "ozlFiles": 1,
+      "ozlRatioVsBgzip": 1.52,
+      "sectionBytes": {
+        "secA_site_af": 3055989,
+        "secB_id": 4743773,
+        "secC_info": 10902973,
+        "secD_gt": 1340229
+      }
+    },
+    {
+      "id": "1kgp3_chr17",
+      "label": "1000G Phase 3 chr17 (2,504 samples, 2.33M variants)",
+      "bgzipBytes": 434702798,
+      "bgzipFiles": 2,
+      "bcfBytes": 364327185,
+      "bcfFiles": 2,
+      "vczBytes": null,
+      "vczFiles": null,
+      "ozlBytes": 107634348,
+      "ozlFiles": 1,
+      "ozlRatioVsBgzip": 4.04,
+      "sectionBytes": {
+        "secA_site_af": 6371956,
+        "secB_id": 10040135,
+        "secC_info": 22780301,
+        "secD_gt": 63223825
+      }
+    },
+    {
+      "id": "gnomad_v41_chr21_slice",
+      "label": "gnomAD v4.1 Exomes chr21 10 Mb (543k variants, 0 samples, sites-only)",
+      "bgzipBytes": 488648273,
+      "bgzipFiles": 2,
+      "bcfBytes": 374862364,
+      "bcfFiles": 2,
+      "vczBytes": null,
+      "vczFiles": null,
+      "ozlBytes": 221962505,
+      "ozlFiles": 1,
+      "ozlRatioVsBgzip": 2.2,
+      "sectionBytes": {
+        "secA_site_af": 1673043,
+        "secA2_hot_info": 3409674,
+        "secB_id": 799430,
+        "secC_info": 215313060,
+        "secD_gt": 0
+      }
+    },
+    {
+      "id": "gnomad_v41_chr21",
+      "label": "gnomAD v4.1 Exomes FULL chr21 (2.1 GB bgzip, 0 samples, sites-only)",
+      "bgzipBytes": 2250333927,
+      "bgzipFiles": 2,
+      "bcfBytes": null,
+      "bcfFiles": null,
+      "vczBytes": null,
+      "vczFiles": null,
+      "ozlBytes": 888266656,
+      "ozlFiles": 1,
+      "ozlRatioVsBgzip": 2.53,
+      "sectionBytes": {
+        "secA_site_af": 6488929,
+        "secA2_hot_info": 13178406,
+        "secB_id": 3198792,
+        "secC_info": 862413421,
+        "secD_gt": 0
+      }
+    }
+  ],
+  "exactness": {
+    "clinvar_chr17_brca1": {
+      "variantsChecked": 15383,
+      "hotKeysChecked": [
+        "CLNSIG",
+        "CLNDN",
+        "GENEINFO",
+        "MC",
+        "CLNREVSTAT"
+      ],
+      "mismatches": 0,
+      "exactMatch": true,
+      "sampleMismatches": [],
+      "telemetry": {
+        "bytesTransferred": 151144,
+        "httpRequests": 2,
+        "fetchMs": 1.1496539999999982,
+        "decodeMs": 71.432739,
+        "regionsRequested": 1,
+        "uniqueChunks": 6,
+        "coalescedRequests": 2,
+        "cacheHits": 0
+      }
+    },
+    "gnomad_chr21_app": {
+      "variantsChecked": 14172,
+      "hotKeysChecked": [
+        "AC",
+        "AN",
+        "nhomalt",
+        "grpmax",
+        "AF_afr",
+        "AF_nfe",
+        "vep_summary"
+      ],
+      "mismatches": 0,
+      "exactMatch": true,
+      "sampleMismatches": [],
+      "telemetry": {
+        "bytesTransferred": 167667,
+        "httpRequests": 2,
+        "fetchMs": 0.7362190000000055,
+        "decodeMs": 23.642385999999988,
+        "regionsRequested": 1,
+        "uniqueChunks": 6,
+        "coalescedRequests": 2,
+        "cacheHits": 0
+      }
+    }
+  },
+  "regionalQueries": [
+    {
+      "name": "ClinVar chr17 — 1 Mb BRCA1 (Site + 8 Hot INFO)",
+      "region": "17:41196312-42196312",
+      "variants": 18161,
+      "bgzipBytes": 1008927,
+      "bcfBytes": 1137348,
+      "ozlBytes": 175178,
+      "ozlHttpRequests": 2,
+      "ozlDecodeMs": 47.56,
+      "reductionVsBgzip": 5.8,
+      "reductionVsBcf": 6.5
+    },
+    {
+      "name": "gnomAD v4.1 chr21 — 1 Mb APP locus (Site + 11 Hot INFO + VEP)",
+      "region": "chr21:25500000-26500000",
+      "variants": 46363,
+      "bgzipBytes": 40859882,
+      "bcfBytes": 31230273,
+      "ozlBytes": 452865,
+      "ozlHttpRequests": 2,
+      "ozlDecodeMs": 73.24,
+      "reductionVsBgzip": 90.2,
+      "reductionVsBcf": 69
+    },
+    {
+      "name": "gnomAD v4.1 chr21 — 5 Mb APP–SOD1 (Site + 11 Hot INFO + VEP)",
+      "region": "chr21:25500000-30500000",
+      "variants": 180975,
+      "bgzipBytes": 151462267,
+      "bcfBytes": 114624347,
+      "ozlBytes": 1704339,
+      "ozlHttpRequests": 2,
+      "ozlDecodeMs": 300.2,
+      "reductionVsBgzip": 88.9,
+      "reductionVsBcf": 67.3
+    },
+    {
+      "name": "gnomAD v4.1 FULL chr21 (2.1 GB) — 1 Mb APP locus (Site + 11 Hot INFO + VEP)",
+      "region": "chr21:25500000-26500000",
+      "variants": 46363,
+      "bgzipBytes": 40859882,
+      "bcfBytes": null,
+      "ozlBytes": 432823,
+      "ozlHttpRequests": 2,
+      "ozlDecodeMs": 117.09,
+      "reductionVsBgzip": 94.4,
+      "reductionVsBcf": null
+    },
+    {
+      "name": "1000G chr17 (2,504s) — 1 Mb BRCA1 (Site + AF, GT skipped)",
+      "region": "17:41196312-42196312",
+      "variants": 28185,
+      "bgzipBytes": 5122732,
+      "bcfBytes": 4314475,
+      "ozlBytes": 83188,
+      "ozlHttpRequests": 1,
+      "ozlDecodeMs": 26.95,
+      "reductionVsBgzip": 61.6,
+      "reductionVsBcf": 51.9
+    }
+  ],
+  "blobOpenFileCheck": {
+    "variants": 15383,
+    "bytes": 139756,
+    "slices": 2
+  }
+}

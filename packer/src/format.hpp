@@ -10,29 +10,39 @@
 namespace ozl_vcf {
 
 inline constexpr char kMagicV2[8] = {'O', 'Z', 'L', 'V', 'C', 'F', '0', '2'};
+inline constexpr char kMagicV3[8] = {'O', 'Z', 'L', 'V', 'C', 'F', '0', '3'};
 inline constexpr uint16_t kFormatVersionV2 = 2;
+inline constexpr uint16_t kFormatVersionV3 = 3;
 inline constexpr uint16_t kFlagBloomCompressed = 1 << 0;
 inline constexpr uint16_t kFlagSectionMajor = 1 << 1;
 inline constexpr uint16_t kFlagHasInfo = 1 << 2;
+inline constexpr uint16_t kFlagHasHotInfo = 1 << 3;
 
-// Stream indices in v0.2:
-// Section A (Pan):    0=POS, 1=REF/ALT, 2=QUAL/FILTER, 3=AF
-// Section B (Search): 4=ID
-// Section C (Annot):  6=INFO (verbatim)
-// Section D (GT):     5=GT_2BIT, 7=GT_EXCEPTIONS+EXTRA_FORMAT
-inline constexpr size_t kNumStreams = 8;
-inline constexpr size_t kChunkIndexEntryBytes = 108; // 3*u32 + 8*u64 + 8*u32 = 12 + 64 + 32
+// Base stream indices (0..7) + optional named Hot INFO streams (8..8+K-1):
+// Section A  (Pan):      0=POS, 1=REF/ALT, 2=QUAL/FILTER, 3=AF
+// Section A2 (Hot INFO): 8..8+K-1 (named typed INFO sub-streams, v0.3)
+// Section B  (Search):   4=ID
+// Section C  (Cold INFO):6=INFO (remaining cold/overflow INFO)
+// Section D  (GT):       5=GT_2BIT, 7=GT_EXCEPTIONS+EXTRA_FORMAT (empty when num_samples==0)
+inline constexpr size_t kBaseNumStreams = 8;
 
 inline constexpr uint8_t kS7FlagHasGtExceptions = 1 << 0;
 inline constexpr uint8_t kS7FlagHasExtraFormat = 1 << 1;
 inline constexpr uint8_t kS7FlagDefaultUnphased = 1 << 2;
 
+struct HotInfoFieldSpec {
+    std::string name;
+    std::string type; // "u32" | "f32" | "flag" | "str"
+    uint32_t stream_index = 0;
+    bool is_virtual = false; // true for derived fields like vep_summary (keeps raw vep in Cold INFO)
+};
+
 struct ChunkIndexEntry {
     uint32_t start_pos = 0;
     uint32_t end_pos = 0;
     uint32_t num_variants = 0;
-    uint64_t stream_offsets[kNumStreams] = {0};
-    uint32_t stream_lengths[kNumStreams] = {0};
+    std::vector<uint64_t> stream_offsets;
+    std::vector<uint32_t> stream_lengths;
 };
 
 inline void write_u16_le(std::vector<uint8_t>& out, uint16_t v) {
@@ -61,15 +71,19 @@ inline void write_uleb128(std::vector<uint8_t>& out, uint64_t v) {
     out.push_back(static_cast<uint8_t>(v));
 }
 
+inline size_t chunk_index_entry_bytes(size_t num_streams) {
+    return 12 + num_streams * 12; // 3*u32 + N*u64 + N*u32
+}
+
 inline void serialize_chunk_index_entry(std::vector<uint8_t>& out, const ChunkIndexEntry& e) {
     write_u32_le(out, e.start_pos);
     write_u32_le(out, e.end_pos);
     write_u32_le(out, e.num_variants);
-    for (size_t i = 0; i < kNumStreams; ++i) {
-        write_u64_le(out, e.stream_offsets[i]);
+    for (uint64_t off : e.stream_offsets) {
+        write_u64_le(out, off);
     }
-    for (size_t i = 0; i < kNumStreams; ++i) {
-        write_u32_le(out, e.stream_lengths[i]);
+    for (uint32_t len : e.stream_lengths) {
+        write_u32_le(out, len);
     }
 }
 
@@ -99,10 +113,13 @@ inline std::string json_escape(const std::string& s) {
 }
 
 struct ContainerHeaderV2 {
+    uint32_t version = 2;
+    uint32_t num_streams = kBaseNumStreams;
     std::string contig;
     uint32_t num_samples = 0;
     std::vector<std::string> sample_names;
     std::vector<std::string> filter_vocab;
+    std::vector<HotInfoFieldSpec> hot_info_fields;
     uint32_t chunk_variants = 3072;
     uint32_t num_chunks = 0;
     uint32_t gt_row_bytes = 0;
@@ -118,8 +135,9 @@ struct ContainerHeaderV2 {
     std::string to_json(size_t pad_to_size = 0) const {
         std::ostringstream os;
         os << "{"
-           << "\"version\":2,"
+           << "\"version\":" << version << ","
            << "\"layout\":\"section-major\","
+           << "\"num_streams\":" << num_streams << ","
            << "\"contig\":\"" << json_escape(contig) << "\","
            << "\"num_samples\":" << num_samples << ","
            << "\"sample_names\":[";
@@ -132,8 +150,18 @@ struct ContainerHeaderV2 {
             if (i) os << ',';
             os << '"' << json_escape(filter_vocab[i]) << '"';
         }
-        os << "],"
-           << "\"chunk_variants\":" << chunk_variants << ","
+        os << "],";
+        if (!hot_info_fields.empty()) {
+            os << "\"hot_info_fields\":[";
+            for (size_t i = 0; i < hot_info_fields.size(); ++i) {
+                if (i) os << ',';
+                os << "{\"name\":\"" << json_escape(hot_info_fields[i].name)
+                   << "\",\"type\":\"" << json_escape(hot_info_fields[i].type)
+                   << "\",\"stream_index\":" << hot_info_fields[i].stream_index << "}";
+            }
+            os << "],";
+        }
+        os << "\"chunk_variants\":" << chunk_variants << ","
            << "\"num_chunks\":" << num_chunks << ","
            << "\"gt_row_bytes\":" << gt_row_bytes << ","
            << "\"has_info\":" << (has_info ? "true" : "false") << ","

@@ -1,6 +1,7 @@
 import { getBloomShardIndex, probeAllChunkBlooms, probeBloomShard } from './bloom.js';
 import {
   coalesceCrossChunkRanges,
+  decodeHotInfoStream,
   decodeStream0Pos,
   decodeStream1Alleles,
   decodeStream2QualFilter,
@@ -14,8 +15,11 @@ import {
   unpackGenotypeRow,
 } from './streams.js';
 import {
+  BaseStreamName,
   ChunkIndexEntry,
   GenomicRegion,
+  HotInfoColumnData,
+  HotInfoFieldSpec,
   OzlVcfHeader,
   OzlVcfOpenOptions,
   PlannerTelemetry,
@@ -29,9 +33,8 @@ import { getSharedDecoder, OzlWasmDecoder } from './wasm.js';
 
 const MAGIC_V1 = 'OZLVCF01';
 const MAGIC_V2 = 'OZLVCF02';
+const MAGIC_V3 = 'OZLVCF03';
 const FLAG_BLOOM_COMPRESSED = 1 << 0;
-const CHUNK_INDEX_ENTRY_BYTES_V1 = 84;
-const CHUNK_INDEX_ENTRY_BYTES_V2 = 108;
 const textDecoder = new TextDecoder('utf-8');
 
 function nowMs(): number {
@@ -40,7 +43,7 @@ function nowMs(): number {
 
 export class OzlVcfReader {
   readonly url: string;
-  readonly version: 1 | 2;
+  readonly version: 1 | 2 | 3;
   readonly header: OzlVcfHeader;
   readonly flags: number;
   readonly chunks: ChunkIndexEntry[];
@@ -57,7 +60,7 @@ export class OzlVcfReader {
 
   private constructor(
     url: string,
-    version: 1 | 2,
+    version: 1 | 2 | 3,
     header: OzlVcfHeader,
     flags: number,
     chunks: ChunkIndexEntry[],
@@ -77,6 +80,42 @@ export class OzlVcfReader {
     this.cacheMode = cacheMode;
     this.decoder = decoder;
     this.maxCachedFrames = maxCachedFrames;
+  }
+
+  /**
+   * Opens a local .vcf.ozl File or Blob in the browser using Blob.slice() with zero upload.
+   */
+  static async openFile(
+    file: Blob,
+    options: OzlVcfOpenOptions = {}
+  ): Promise<OzlVcfReader> {
+    const total = file.size;
+    const blobFetch: typeof globalThis.fetch = async (_input, init) => {
+      const headers = new Headers(init?.headers);
+      const rangeHdr = headers.get('range') ?? headers.get('Range');
+      let start = 0;
+      let end = total - 1;
+      if (rangeHdr) {
+        const m = /^bytes=(\d+)-(\d*)$/.exec(rangeHdr.trim());
+        if (m) {
+          start = parseInt(m[1], 10);
+          end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+        }
+      }
+      const slice = file.slice(start, end + 1);
+      const buf = await slice.arrayBuffer();
+      return new Response(buf, {
+        status: 206,
+        headers: {
+          'Content-Range': `bytes ${start}-${end}/${total}`,
+          'Content-Length': String(buf.byteLength),
+        },
+      });
+    };
+    const fileName = 'name' in file && typeof (file as File).name === 'string'
+      ? (file as File).name
+      : 'local.vcf.ozl';
+    return OzlVcfReader.open(`local://${fileName}`, { ...options, fetch: blobFetch });
   }
 
   static async open(
@@ -109,12 +148,12 @@ export class OzlVcfReader {
       throw new Error('File too small to be a valid .vcf.ozl container');
     }
     const magic = textDecoder.decode(initBuf.subarray(0, 8));
-    if (magic !== MAGIC_V1 && magic !== MAGIC_V2) {
+    if (magic !== MAGIC_V1 && magic !== MAGIC_V2 && magic !== MAGIC_V3) {
       throw new Error(`Invalid .vcf.ozl magic: "${magic}"`);
     }
     const dv = new DataView(initBuf.buffer, initBuf.byteOffset, 16);
     const version = dv.getUint16(8, true);
-    if (version !== 1 && version !== 2) {
+    if (version !== 1 && version !== 2 && version !== 3) {
       throw new Error(`Unsupported .vcf.ozl version: ${version}`);
     }
     const flags = dv.getUint16(10, true);
@@ -148,8 +187,8 @@ export class OzlVcfReader {
     const idxBuf = new Uint8Array(await idxRes.arrayBuffer());
     const idxView = new DataView(idxBuf.buffer, idxBuf.byteOffset, idxBuf.byteLength);
 
-    const numStreams = version === 2 ? 8 : 6;
-    const entryBytes = version === 2 ? CHUNK_INDEX_ENTRY_BYTES_V2 : CHUNK_INDEX_ENTRY_BYTES_V1;
+    const numStreams = header.num_streams ?? (version === 1 ? 6 : 8);
+    const entryBytes = 12 + numStreams * 12;
     const chunks: ChunkIndexEntry[] = new Array(header.num_chunks);
 
     for (let i = 0; i < header.num_chunks; i++) {
@@ -179,7 +218,7 @@ export class OzlVcfReader {
     const decoder = await decoderPromise;
     return new OzlVcfReader(
       url,
-      version as 1 | 2,
+      version as 1 | 2 | 3,
       header,
       flags,
       chunks,
@@ -442,14 +481,44 @@ export class OzlVcfReader {
 
     const reqSet = new Set<StreamName>(streams);
     reqSet.add('pos');
-    const wantGt = reqSet.has('gt');
-    const wantExactGt = wantGt && (options?.exactGtStrings ?? false) && this.version === 2;
+    const wantGt = reqSet.has('gt') && this.header.num_samples > 0;
+    const wantExactGt = wantGt && (options?.exactGtStrings ?? false) && this.version >= 2;
     if (wantExactGt) {
       reqSet.add('gt_exc');
     }
-    const streamIndices = Array.from(reqSet)
-      .map((s) => STREAM_NAME_TO_INDEX[s])
-      .filter((idx) => (this.version === 2 ? idx < 8 : idx < 6));
+
+    const availableHotFields = this.header.hot_info_fields ?? [];
+    const requestedHotFields: HotInfoFieldSpec[] = [];
+    const seenHotIdx = new Set<number>();
+    const streamIndicesSet = new Set<number>();
+    const maxBaseStreams = this.version >= 2 ? 8 : 6;
+
+    for (const s of reqSet) {
+      if (s === 'hot_info') {
+        for (const f of availableHotFields) {
+          if (!seenHotIdx.has(f.stream_index)) {
+            seenHotIdx.add(f.stream_index);
+            requestedHotFields.push(f);
+            streamIndicesSet.add(f.stream_index);
+          }
+        }
+      } else if (s.startsWith('info:')) {
+        const key = s.slice(5);
+        const f = availableHotFields.find((hf) => hf.name === key);
+        if (f && !seenHotIdx.has(f.stream_index)) {
+          seenHotIdx.add(f.stream_index);
+          requestedHotFields.push(f);
+          streamIndicesSet.add(f.stream_index);
+        }
+      } else {
+        const idx = STREAM_NAME_TO_INDEX[s as BaseStreamName];
+        if (idx !== undefined && idx < maxBaseStreams) {
+          if ((idx === 5 || idx === 7) && this.header.num_samples === 0) continue;
+          streamIndicesSet.add(idx);
+        }
+      }
+    }
+    const streamIndices = Array.from(streamIndicesSet).sort((a, b) => a - b);
 
     const planned = await this.fetchStreamsPlanned(uniqueChunkIndices, streamIndices, telemetry, {
       bypassCache: options?.bypassCache,
@@ -474,11 +543,18 @@ export class OzlVcfReader {
     const formatOut: string[] = [];
     const extraFormatOut: string[] = [];
 
+    const hotNumOut = new Map<string, number[]>();
+    const hotStrOut = new Map<string, string[]>();
+    for (const f of requestedHotFields) {
+      if (f.type === 'str') hotStrOut.set(f.name, []);
+      else hotNumOut.set(f.name, []);
+    }
+
     const wantAlleles = reqSet.has('alleles');
     const wantQual = reqSet.has('qual');
     const wantAf = reqSet.has('af');
     const wantId = reqSet.has('id');
-    const wantInfo = reqSet.has('info') && this.version === 2;
+    const wantInfo = reqSet.has('info') && this.version >= 2;
     const gtRowBytes = this.header.gt_row_bytes;
 
     for (const cIdx of uniqueChunkIndices) {
@@ -535,6 +611,15 @@ export class OzlVcfReader {
           )
         : null;
 
+      const decodedHot = requestedHotFields.map((f) => ({
+        spec: f,
+        data: decodeHotInfoStream(
+          planned.frames.get(`${cIdx}:${f.stream_index}`) ?? new Uint8Array(0),
+          chunk.numVariants,
+          f.type
+        ),
+      }));
+
       for (const [lo, hi] of spans) {
         for (let i = lo; i < hi; i++) {
           posOut.push(positions[i]);
@@ -551,6 +636,14 @@ export class OzlVcfReader {
           if (afs) afOut.push(afs[i]);
           if (ids) idOut.push(ids[i]);
           if (infos) infoOut.push(infos[i]);
+          for (let h = 0; h < decodedHot.length; h++) {
+            const { spec, data } = decodedHot[h];
+            if (spec.type === 'str') {
+              hotStrOut.get(spec.name)!.push((data as string[])[i]);
+            } else {
+              hotNumOut.get(spec.name)!.push((data as Uint32Array | Float32Array | Uint8Array)[i]);
+            }
+          }
           if (wantExactGt && gtPacked && s7) {
             const row = gtPacked.subarray(i * gtRowBytes, (i + 1) * gtRowBytes);
             gtStringsOut.push(
@@ -590,6 +683,21 @@ export class OzlVcfReader {
     if (wantAf) batch.af = Float32Array.from(afOut);
     if (wantId) batch.id = idOut;
     if (wantInfo) batch.info = infoOut;
+    if (requestedHotFields.length > 0) {
+      const hotInfo: Record<string, HotInfoColumnData> = {};
+      for (const f of requestedHotFields) {
+        if (f.type === 'str') {
+          hotInfo[f.name] = hotStrOut.get(f.name)!;
+        } else if (f.type === 'u32') {
+          hotInfo[f.name] = Uint32Array.from(hotNumOut.get(f.name)!);
+        } else if (f.type === 'f32') {
+          hotInfo[f.name] = Float32Array.from(hotNumOut.get(f.name)!);
+        } else {
+          hotInfo[f.name] = Uint8Array.from(hotNumOut.get(f.name)!);
+        }
+      }
+      batch.hotInfo = hotInfo;
+    }
     if (wantGt) {
       const totalBytes = totalCount * gtRowBytes;
       const gtPacked = new Uint8Array(totalBytes);
@@ -614,7 +722,7 @@ export class OzlVcfReader {
     rsid: string,
     telemetry: QueryTelemetry
   ): Promise<number[]> {
-    if (this.version === 2 && this.header.bloom_shards && this.header.bloom_shard_offsets) {
+    if (this.version >= 2 && this.header.bloom_shards && this.header.bloom_shard_offsets) {
       const shardIdx = getBloomShardIndex(rsid, this.header.bloom_shards);
       let shardRaw = this.bloomShardCache.get(shardIdx);
       if (!shardRaw) {
@@ -762,13 +870,17 @@ export class OzlVcfReader {
       decodeMs: 0,
     };
 
+    if (this.header.num_samples === 0) {
+      return { gt: new Uint8Array(0), telemetry };
+    }
+
     const overlapping = this.findOverlappingChunks(pos, pos);
     if (overlapping.length === 0) {
       return { gt: new Uint8Array(0), telemetry };
     }
 
     const gtRowBytes = this.header.gt_row_bytes;
-    const streamsToFetch = this.version === 2 ? [0, 5, 7] : [0, 5];
+    const streamsToFetch = this.version >= 2 ? [0, 5, 7] : [0, 5];
 
     for (const chunk of overlapping) {
       const planned = await this.fetchStreamsPlanned([chunk.chunkIndex], streamsToFetch, telemetry, {
@@ -801,7 +913,7 @@ export class OzlVcfReader {
         let format: string | undefined;
         let extraFormat: string | undefined;
 
-        if (this.version === 2) {
+        if (this.version >= 2) {
           const s7Raw = planned.frames.get(`${chunk.chunkIndex}:7`) ?? new Uint8Array(0);
           const s7 = decodeStream7GtExceptionsAndFormat(s7Raw, chunk.numVariants, this.header.num_samples);
           gtStrings = reconstructVariantGtStrings(

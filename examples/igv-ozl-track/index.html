@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>IGV.js + @ozl/vcf Custom Track Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/igv@3.0.6/dist/igv.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 20px; color: #0f172a; }
+    #telemetry { padding: 10px 14px; background: #0f172a; color: #e2e8f0; border-radius: 6px; font-family: monospace; font-size: 13px; margin-bottom: 14px; }
+    #igv-div { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; }
+  </style>
+</head>
+<body>
+  <h2 style="margin: 0 0 8px;">IGV.js Custom Track powered by <code>@ozl/vcf</code> (Zero Backend)</h2>
+  <div id="telemetry">Opening .vcf.ozl via HTTP Range…</div>
+  <div id="igv-div"></div>
+
+  <script type="module">
+    import { OzlVcfReader } from '../../packages/ozl-vcf/dist/index.js';
+
+    const OZL_URL = '/data/corpus/clinvar_chr17.vcf.ozl';
+    const reader = await OzlVcfReader.open(OZL_URL, { wasmUrl: '/ozl_dec.wasm' });
+    const telEl = document.getElementById('telemetry');
+
+    // 35-line IGV.js custom track adapter for @ozl/vcf (OZLVCF02 / OZLVCF03)
+    const ozlFeatureSource = {
+      async getFeatures({ chr, start, end }) {
+        const cleanChr = chr.replace(/^chr/i, '');
+        if (cleanChr !== reader.header.contig.replace(/^chr/i, '')) return [];
+        const streams = ['pos', 'alleles', 'qual', 'af'];
+        if (reader.header.hot_info_fields?.length) streams.push('hot_info');
+
+        const { variants, telemetry } = await reader.queryRegion(start + 1, end, streams);
+        telEl.textContent =
+          `${chr}:${start.toLocaleString()}-${end.toLocaleString()} · ` +
+          `${variants.count.toLocaleString()} variants · ` +
+          `${(telemetry.bytesTransferred / 1024).toFixed(1)} KB over wire · ` +
+          `${telemetry.httpRequests} HTTP Range reqs · ` +
+          `${(telemetry.fetchMs + telemetry.decodeMs).toFixed(1)} ms`;
+
+        const clnsig = variants.hotInfo?.CLNSIG;
+        const gene = variants.hotInfo?.GENEINFO;
+        const features = [];
+        for (let i = 0; i < variants.count; i++) {
+          const sig = clnsig ? String(clnsig[i]) : '';
+          const color = /Pathogenic/i.test(sig) ? '#dc2626' : /Benign/i.test(sig) ? '#16a34a' : '#2563eb';
+          features.push({
+            chr,
+            start: variants.pos[i] - 1,
+            end: variants.pos[i] - 1 + Math.max(1, variants.ref[i].length),
+            name: `${variants.ref[i]}>${variants.alt[i]}${sig ? ' · ' + sig : ''}${gene?.[i] ? ' (' + gene[i] + ')' : ''}`,
+            color,
+          });
+        }
+        return features;
+      },
+    };
+
+    await igv.createBrowser(document.getElementById('igv-div'), {
+      genome: 'hg19',
+      locus: 'chr17:41,196,312-41,277,500',
+      tracks: [
+        {
+          name: 'ClinVar chr17 (ozl-vcf v0.3 Hot INFO)',
+          type: 'annotation',
+          displayMode: 'EXPANDED',
+          source: ozlFeatureSource,
+        },
+      ],
+    });
+  </script>
+</body>
+</html>

@@ -13,6 +13,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -40,13 +41,12 @@
 #include "openzl/zl_errors.h"
 #include "openzl/zl_graphs.h"
 #include "openzl/zl_version.h"
-#include "tools/training/train.h"
 
 namespace ozl_vcf {
 
 namespace {
 
-constexpr const char* kStreamNames[kNumStreams] = {
+constexpr const char* kBaseStreamNames[kBaseNumStreams] = {
     "pos", "alleles", "qual_filter", "af", "id", "gt", "info", "gt_exc_fmt"
 };
 
@@ -62,8 +62,8 @@ struct CompressedChunk {
     uint32_t start_pos = 0;
     uint32_t end_pos = 0;
     uint32_t num_variants = 0;
-    uint64_t raw_sizes[kNumStreams] = {0};
-    std::vector<uint8_t> frames[kNumStreams];
+    std::vector<uint64_t> raw_sizes;
+    std::vector<std::vector<uint8_t>> frames;
     ShardedSplitBlockBloom bloom;
 };
 
@@ -215,6 +215,8 @@ static bool evaluate_serialized_compressor(
 
 static TrainedStreamProfile train_stream_profile(
         size_t stream_idx,
+        const std::string& stream_name,
+        const std::string& hot_type,
         const std::vector<RawChunk>& train_chunks) {
     TrainedStreamProfile profile;
     std::vector<const std::vector<uint8_t>*> samples;
@@ -239,7 +241,7 @@ static TrainedStreamProfile train_stream_profile(
         size_t comp_bytes = 0;
         std::string err;
         if (evaluate_serialized_compressor(ser, samples, comp_bytes, err)) {
-            std::cerr << "  [stream " << stream_idx << " " << kStreamNames[stream_idx]
+            std::cerr << "  [stream " << stream_idx << " " << stream_name
                       << "] candidate '" << desc << "': " << comp_bytes << " B ("
                       << std::fixed << std::setprecision(2)
                       << (static_cast<double>(profile.sample_raw_bytes) / std::max<size_t>(1, comp_bytes))
@@ -259,15 +261,16 @@ static TrainedStreamProfile train_stream_profile(
         std::string err;
         try_candidate(build_pos_partition_bitpack_compressor(err), "openzl_delta+partition_bitpack");
         try_candidate(build_pos_delta_zstd_compressor(err), "openzl_delta+zstd(9)");
-    } else if (stream_idx == 3) {
+    } else if (stream_idx == 3 || (stream_idx >= kBaseNumStreams && (hot_type == "u32" || hot_type == "f32"))) {
         std::string err;
         try_candidate(build_af_tokenize_entropy_compressor(err), "openzl_tokenize+entropy");
-    } else if (stream_idx == 1 || stream_idx == 4 || stream_idx == 5 || stream_idx == 6 || stream_idx == 7) {
+        try_candidate(build_zstd_compressor(15), "zstd(15)");
+    } else if (stream_idx != 2) {
         try_candidate(build_zstd_compressor(15), "zstd(15)");
     }
 
     if (best_serialized.empty()) {
-        throw std::runtime_error("No valid OpenZL compressor found for stream " + std::to_string(stream_idx));
+        throw std::runtime_error("No valid OpenZL compressor found for stream " + stream_name);
     }
 
     profile.serialized_compressor = std::move(best_serialized);
@@ -300,6 +303,21 @@ int run_pack(const PackOptions& opts) {
         return 1;
     }
 
+    const auto& hot_fields = reader.configure_hot_info(opts.hot_info_keys);
+    const size_t n_hot = hot_fields.size();
+    const size_t num_streams = kBaseNumStreams + n_hot;
+    const bool is_v3 = (n_hot > 0);
+
+    std::vector<std::string> stream_names(num_streams);
+    std::vector<std::string> stream_hot_types(num_streams);
+    for (size_t i = 0; i < kBaseNumStreams; ++i) {
+        stream_names[i] = kBaseStreamNames[i];
+    }
+    for (size_t k = 0; k < n_hot; ++k) {
+        stream_names[kBaseNumStreams + k] = "info:" + hot_fields[k].name;
+        stream_hot_types[kBaseNumStreams + k] = hot_fields[k].type;
+    }
+
     const uint32_t bloom_shards = std::max<uint32_t>(1U, opts.bloom_shards);
     const uint32_t total_blocks_per_chunk = std::max<uint32_t>(
             bloom_shards, (opts.chunk_size * opts.bloom_bits_per_variant + 255U) / 256U);
@@ -309,8 +327,9 @@ int run_pack(const PackOptions& opts) {
     std::cerr << "Opened " << opts.input_path << " (" << reader.num_samples()
               << " samples, chunk_size=" << opts.chunk_size
               << ", info=" << (opts.include_info ? "on" : "off")
-              << ", bloom_shards=" << bloom_shards
-              << ", blocks/chunk/shard=" << blocks_per_shard << ")\n";
+              << ", hot_info=" << n_hot
+              << ", format=" << (is_v3 ? "OZLVCF03" : "OZLVCF02")
+              << ", bloom_shards=" << bloom_shards << ")\n";
 
     // Phase 1: Read training sample chunks
     std::vector<RawChunk> buffered_chunks;
@@ -333,29 +352,35 @@ int run_pack(const PackOptions& opts) {
 
     // Phase 2: Select optimal OpenZL stream profiles
     const auto t_train_start = Clock::now();
-    TrainedStreamProfile profiles[kNumStreams];
-    for (size_t s = 0; s < kNumStreams; ++s) {
-        profiles[s] = train_stream_profile(s, buffered_chunks);
+    std::vector<TrainedStreamProfile> profiles(num_streams);
+    for (size_t s = 0; s < num_streams; ++s) {
+        profiles[s] = train_stream_profile(s, stream_names[s], stream_hot_types[s], buffered_chunks);
     }
     const double train_secs = std::chrono::duration<double>(Clock::now() - t_train_start).count();
 
-    // Phase 3: Open 4 temp section files for section-major layout
-    // SecA: [S0, S1, S2, S3] | SecB: [S4] | SecC: [S6] | SecD: [S5, S7]
-    const std::string sec_paths[4] = {
+    // Phase 3: Open 5 temp section files for section-major layout:
+    // Sec0 (SecA):  [S0, S1, S2, S3] (Site/AF)
+    // Sec1 (SecA2): [S8..S(8+K-1)]   (Named Hot INFO sub-streams, v0.3)
+    // Sec2 (SecB):  [S4]             (ID / rsID)
+    // Sec3 (SecC):  [S6]             (Cold / Overflow INFO)
+    // Sec4 (SecD):  [S5, S7]         (Genotypes & GT Exceptions)
+    constexpr int kNumSections = 5;
+    const std::string sec_paths[kNumSections] = {
         opts.output_path + ".secA.tmp",
+        opts.output_path + ".secA2.tmp",
         opts.output_path + ".secB.tmp",
         opts.output_path + ".secC.tmp",
         opts.output_path + ".secD.tmp",
     };
-    std::ofstream sec_out[4];
-    for (int i = 0; i < 4; ++i) {
+    std::ofstream sec_out[kNumSections];
+    for (int i = 0; i < kNumSections; ++i) {
         sec_out[i].open(sec_paths[i], std::ios::binary | std::ios::trunc);
         if (!sec_out[i]) {
             std::cerr << "Error: cannot create temp file " << sec_paths[i] << "\n";
             return 1;
         }
     }
-    uint64_t sec_pos[4] = {0, 0, 0, 0};
+    uint64_t sec_pos[kNumSections] = {0, 0, 0, 0, 0};
 
     // Phase 4: Parallel chunk compression pipeline
     const auto t_encode_start = Clock::now();
@@ -377,8 +402,8 @@ int run_pack(const PackOptions& opts) {
     for (uint32_t w = 0; w < num_workers; ++w) {
         workers.emplace_back([&]() {
             try {
-                openzl::Compressor local_comps[kNumStreams];
-                for (size_t s = 0; s < kNumStreams; ++s) {
+                std::vector<openzl::Compressor> local_comps(num_streams);
+                for (size_t s = 0; s < num_streams; ++s) {
                     local_comps[s].deserialize(profiles[s].serialized_compressor);
                 }
                 openzl::CCtx cctx;
@@ -400,8 +425,10 @@ int run_pack(const PackOptions& opts) {
                     cc->end_pos = job.end_pos;
                     cc->num_variants = job.num_variants;
                     cc->bloom = std::move(job.bloom);
+                    cc->raw_sizes.resize(num_streams, 0);
+                    cc->frames.resize(num_streams);
 
-                    for (size_t s = 0; s < kNumStreams; ++s) {
+                    for (size_t s = 0; s < num_streams; ++s) {
                         cc->raw_sizes[s] = job.streams[s].size();
                         cc->frames[s] = compress_with_compressor(cctx, local_comps[s], job.streams[s]);
                     }
@@ -423,23 +450,22 @@ int run_pack(const PackOptions& opts) {
         });
     }
 
-    // Per-chunk relative offsets inside their respective sections
     struct RelChunkEntry {
         uint32_t start_pos = 0;
         uint32_t end_pos = 0;
         uint32_t num_variants = 0;
-        uint64_t rel_offsets[kNumStreams] = {0};
-        uint32_t lengths[kNumStreams] = {0};
+        std::vector<uint64_t> rel_offsets;
+        std::vector<uint32_t> lengths;
     };
     std::vector<RelChunkEntry> rel_entries;
     std::vector<std::vector<uint8_t>> bloom_shards_raw(bloom_shards);
     uint64_t total_variants = 0;
-    uint64_t stream_raw_totals[kNumStreams] = {0};
-    uint64_t stream_comp_totals[kNumStreams] = {0};
+    std::vector<uint64_t> stream_raw_totals(num_streams, 0);
+    std::vector<uint64_t> stream_comp_totals(num_streams, 0);
 
     struct DecodeSample {
-        std::vector<uint8_t> frames[kNumStreams];
-        size_t raw_sizes[kNumStreams] = {0};
+        std::vector<std::vector<uint8_t>> frames;
+        std::vector<size_t> raw_sizes;
     };
     std::vector<DecodeSample> decode_samples;
 
@@ -447,15 +473,20 @@ int run_pack(const PackOptions& opts) {
     bool all_jobs_submitted = false;
     uint32_t total_submitted = 0;
 
-    // Stream index -> section index (0=SecA, 1=SecB, 2=SecC, 3=SecD)
     auto stream_to_sec = [](size_t s) -> int {
-        if (s <= 3) return 0; // SecA: POS, ALLELES, QUAL/FILTER, AF
-        if (s == 4) return 1; // SecB: ID
-        if (s == 6) return 2; // SecC: INFO
-        return 3;             // SecD: GT (5), GT_EXC+FMT (7)
+        if (s <= 3) return 0;               // SecA: POS, ALLELES, QUAL/FILTER, AF
+        if (s >= kBaseNumStreams) return 1; // SecA2: Named Hot INFO sub-streams
+        if (s == 4) return 2;               // SecB: ID
+        if (s == 6) return 3;               // SecC: Cold INFO
+        return 4;                           // SecD: GT (5), GT_EXC+FMT (7)
     };
-    // Write order within each section so streams within a section are contiguous
-    constexpr size_t kWriteOrder[kNumStreams] = {0, 1, 2, 3, 4, 6, 5, 7};
+
+    std::vector<size_t> write_order = {0, 1, 2, 3};
+    for (size_t k = 0; k < n_hot; ++k) write_order.push_back(kBaseNumStreams + k);
+    write_order.push_back(4);
+    write_order.push_back(6);
+    write_order.push_back(5);
+    write_order.push_back(7);
 
     std::thread writer_thread([&]() {
         while (true) {
@@ -483,12 +514,18 @@ int run_pack(const PackOptions& opts) {
             re.start_pos = cc->start_pos;
             re.end_pos = cc->end_pos;
             re.num_variants = cc->num_variants;
+            re.rel_offsets.assign(num_streams, 0);
+            re.lengths.assign(num_streams, 0);
             total_variants += cc->num_variants;
 
             bool save_sample = (decode_samples.size() < 5 && (expected_next_write % 20 == 0));
             DecodeSample ds;
+            if (save_sample) {
+                ds.frames.resize(num_streams);
+                ds.raw_sizes.assign(num_streams, 0);
+            }
 
-            for (size_t s : kWriteOrder) {
+            for (size_t s : write_order) {
                 int sec = stream_to_sec(s);
                 re.rel_offsets[s] = sec_pos[sec];
                 re.lengths[s] = static_cast<uint32_t>(cc->frames[s].size());
@@ -510,7 +547,7 @@ int run_pack(const PackOptions& opts) {
                 decode_samples.push_back(std::move(ds));
             }
 
-            rel_entries.push_back(re);
+            rel_entries.push_back(std::move(re));
             const size_t sb_len = cc->bloom.shard_byte_size();
             for (uint32_t sh = 0; sh < bloom_shards; ++sh) {
                 const uint8_t* ptr = cc->bloom.shard_bytes(sh);
@@ -519,7 +556,7 @@ int run_pack(const PackOptions& opts) {
 
             ++expected_next_write;
             if (expected_next_write % 50 == 0) {
-                uint64_t sum_mb = (sec_pos[0] + sec_pos[1] + sec_pos[2] + sec_pos[3]) / (1024 * 1024);
+                uint64_t sum_mb = (sec_pos[0] + sec_pos[1] + sec_pos[2] + sec_pos[3] + sec_pos[4]) / (1024 * 1024);
                 std::cerr << "  Packed " << expected_next_write << " chunks ("
                           << total_variants << " variants, " << sum_mb << " MB)...\n";
             }
@@ -571,13 +608,13 @@ int run_pack(const PackOptions& opts) {
     out_cv.notify_all();
     writer_thread.join();
 
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kNumSections; ++i) {
         sec_out[i].flush();
         sec_out[i].close();
     }
 
     if (worker_err) {
-        for (int i = 0; i < 4; ++i) std::remove(sec_paths[i].c_str());
+        for (int i = 0; i < kNumSections; ++i) std::remove(sec_paths[i].c_str());
         try {
             std::rethrow_exception(worker_err);
         } catch (const std::exception& e) {
@@ -588,12 +625,13 @@ int run_pack(const PackOptions& opts) {
 
     const double encode_secs = std::chrono::duration<double>(Clock::now() - t_encode_start).count();
 
-    // Phase 5: Compress each of the 16 Bloom shards independently with OpenZL
+    // Phase 5: Compress each Bloom shard independently with OpenZL
     std::vector<std::vector<uint8_t>> bloom_shards_stored(bloom_shards);
     uint64_t bloom_raw_total = 0;
     uint64_t bloom_stored_total = 0;
     uint16_t final_flags = kFlagSectionMajor | kFlagBloomCompressed;
     if (opts.include_info) final_flags |= kFlagHasInfo;
+    if (is_v3) final_flags |= kFlagHasHotInfo;
     {
         openzl::Compressor bcomp;
         bcomp.deserialize(build_zstd_compressor(6));
@@ -606,12 +644,15 @@ int run_pack(const PackOptions& opts) {
         }
     }
 
-    // Phase 6: Assemble final section-major .vcf.ozl v0.2 file
+    // Phase 6: Assemble final section-major .vcf.ozl (v0.2 or v0.3)
     ContainerHeaderV2 hdr;
+    hdr.version = is_v3 ? kFormatVersionV3 : kFormatVersionV2;
+    hdr.num_streams = static_cast<uint32_t>(num_streams);
     hdr.contig = final_contig;
     hdr.num_samples = final_num_samples;
     hdr.sample_names = final_sample_names;
     hdr.filter_vocab = final_filter_vocab;
+    hdr.hot_info_fields = hot_fields;
     hdr.chunk_variants = opts.chunk_size;
     hdr.num_chunks = static_cast<uint32_t>(rel_entries.size());
     hdr.gt_row_bytes = final_gt_row_bytes;
@@ -622,17 +663,16 @@ int run_pack(const PackOptions& opts) {
     hdr.bloom_shard_lengths.assign(bloom_shards, 0);
     hdr.vcf_meta_lines_count = final_meta_lines;
 
-    // Reserve fixed header size with generous headroom for final offsets
     const uint32_t reserved_header_len = static_cast<uint32_t>(hdr.to_json().size() + 1024);
 
-    uint64_t sec_base[4];
+    uint64_t sec_base[kNumSections];
     sec_base[0] = 16ULL + reserved_header_len;
-    sec_base[1] = sec_base[0] + sec_pos[0];
-    sec_base[2] = sec_base[1] + sec_pos[1];
-    sec_base[3] = sec_base[2] + sec_pos[2];
+    for (int i = 1; i < kNumSections; ++i) {
+        sec_base[i] = sec_base[i - 1] + sec_pos[i - 1];
+    }
 
-    const uint64_t index_offset = sec_base[3] + sec_pos[3];
-    const uint32_t index_len = static_cast<uint32_t>(rel_entries.size() * kChunkIndexEntryBytes);
+    const uint64_t index_offset = sec_base[kNumSections - 1] + sec_pos[kNumSections - 1];
+    const uint32_t index_len = static_cast<uint32_t>(rel_entries.size() * chunk_index_entry_bytes(num_streams));
     uint64_t bloom_cursor = index_offset + index_len;
 
     for (uint32_t sh = 0; sh < bloom_shards; ++sh) {
@@ -646,7 +686,7 @@ int run_pack(const PackOptions& opts) {
     std::string final_json = hdr.to_json(reserved_header_len);
     if (final_json.size() != reserved_header_len) {
         std::cerr << "Error: final JSON header exceeded reserved size\n";
-        for (int i = 0; i < 4; ++i) std::remove(sec_paths[i].c_str());
+        for (int i = 0; i < kNumSections; ++i) std::remove(sec_paths[i].c_str());
         return 1;
     }
 
@@ -657,7 +697,9 @@ int run_pack(const PackOptions& opts) {
         e.start_pos = re.start_pos;
         e.end_pos = re.end_pos;
         e.num_variants = re.num_variants;
-        for (size_t s = 0; s < kNumStreams; ++s) {
+        e.stream_offsets.resize(num_streams);
+        e.stream_lengths.resize(num_streams);
+        for (size_t s = 0; s < num_streams; ++s) {
             int sec = stream_to_sec(s);
             e.stream_offsets[s] = sec_base[sec] + re.rel_offsets[s];
             e.stream_lengths[s] = re.lengths[s];
@@ -668,19 +710,20 @@ int run_pack(const PackOptions& opts) {
     std::ofstream final_out(opts.output_path, std::ios::binary | std::ios::trunc);
     if (!final_out) {
         std::cerr << "Error: cannot open output file " << opts.output_path << "\n";
-        for (int i = 0; i < 4; ++i) std::remove(sec_paths[i].c_str());
+        for (int i = 0; i < kNumSections; ++i) std::remove(sec_paths[i].c_str());
         return 1;
     }
 
     std::vector<uint8_t> preamble;
-    preamble.insert(preamble.end(), kMagicV2, kMagicV2 + 8);
-    write_u16_le(preamble, kFormatVersionV2);
+    const char* magic = is_v3 ? kMagicV3 : kMagicV2;
+    preamble.insert(preamble.end(), magic, magic + 8);
+    write_u16_le(preamble, is_v3 ? kFormatVersionV3 : kFormatVersionV2);
     write_u16_le(preamble, final_flags);
     write_u32_le(preamble, reserved_header_len);
 
     final_out.write(reinterpret_cast<const char*>(preamble.data()), static_cast<std::streamsize>(preamble.size()));
     final_out.write(final_json.data(), static_cast<std::streamsize>(final_json.size()));
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kNumSections; ++i) {
         copy_file_to_stream(sec_paths[i], final_out);
         std::remove(sec_paths[i].c_str());
     }
@@ -698,7 +741,7 @@ int run_pack(const PackOptions& opts) {
     ZL_DCtx* dctx = ZL_DCtx_create();
     std::vector<uint8_t> dec_buf;
     for (const auto& ds : decode_samples) {
-        for (size_t s = 0; s < kNumStreams; ++s) {
+        for (size_t s = 0; s < num_streams; ++s) {
             if (ds.frames[s].empty()) continue;
             if (dec_buf.size() < ds.raw_sizes[s]) dec_buf.resize(ds.raw_sizes[s]);
             ZL_Report r = ZL_DCtx_decompress(
@@ -716,7 +759,7 @@ int run_pack(const PackOptions& opts) {
     const double decode_secs = std::chrono::duration<double>(Clock::now() - t_dec_start).count();
 
     uint64_t total_raw_bytes = 0;
-    for (size_t s = 0; s < kNumStreams; ++s) total_raw_bytes += stream_raw_totals[s];
+    for (size_t s = 0; s < num_streams; ++s) total_raw_bytes += stream_raw_totals[s];
 
     const uint64_t input_bytes = get_file_size(opts.input_path);
     const uint64_t output_bytes = bloom_cursor;
@@ -729,8 +772,9 @@ int run_pack(const PackOptions& opts) {
     std::ostringstream js;
     js << std::fixed << std::setprecision(2);
     js << "{\n"
-       << "  \"format_version\": 2,\n"
+       << "  \"format_version\": " << hdr.version << ",\n"
        << "  \"layout\": \"section-major\",\n"
+       << "  \"num_streams\": " << num_streams << ",\n"
        << "  \"input_path\": \"" << json_escape(opts.input_path) << "\",\n"
        << "  \"output_path\": \"" << json_escape(opts.output_path) << "\",\n"
        << "  \"contig\": \"" << json_escape(hdr.contig) << "\",\n"
@@ -739,6 +783,7 @@ int run_pack(const PackOptions& opts) {
        << "  \"chunk_variants\": " << hdr.chunk_variants << ",\n"
        << "  \"num_chunks\": " << hdr.num_chunks << ",\n"
        << "  \"has_info\": " << (opts.include_info ? "true" : "false") << ",\n"
+       << "  \"hot_info_count\": " << n_hot << ",\n"
        << "  \"filter_vocab_size\": " << hdr.filter_vocab.size() << ",\n"
        << "  \"input_bgzip_bytes\": " << input_bytes << ",\n"
        << "  \"output_ozl_bytes\": " << output_bytes << ",\n"
@@ -746,9 +791,10 @@ int run_pack(const PackOptions& opts) {
        << (output_bytes > 0 ? static_cast<double>(input_bytes) / static_cast<double>(output_bytes) : 0.0)
        << ",\n"
        << "  \"section_bytes\": {\"secA_site_af\": " << sec_pos[0]
-       << ", \"secB_id\": " << sec_pos[1]
-       << ", \"secC_info\": " << sec_pos[2]
-       << ", \"secD_gt\": " << sec_pos[3] << "},\n"
+       << ", \"secA2_hot_info\": " << sec_pos[1]
+       << ", \"secB_id\": " << sec_pos[2]
+       << ", \"secC_info\": " << sec_pos[3]
+       << ", \"secD_gt\": " << sec_pos[4] << "},\n"
        << "  \"index_bytes\": " << index_buf.size() << ",\n"
        << "  \"bloom_shards\": " << bloom_shards << ",\n"
        << "  \"bloom_raw_bytes\": " << bloom_raw_total << ",\n"
@@ -759,17 +805,17 @@ int run_pack(const PackOptions& opts) {
        << "  \"encode_mb_s\": " << encode_mb_s << ",\n"
        << "  \"decode_mb_s\": " << decode_mb_s << ",\n"
        << "  \"streams\": [\n";
-    for (size_t s = 0; s < kNumStreams; ++s) {
+    for (size_t s = 0; s < num_streams; ++s) {
         double ratio = stream_comp_totals[s] > 0
                            ? static_cast<double>(stream_raw_totals[s]) / static_cast<double>(stream_comp_totals[s])
                            : 0.0;
         js << "    {\"index\": " << s
-           << ", \"name\": \"" << kStreamNames[s] << "\""
+           << ", \"name\": \"" << json_escape(stream_names[s]) << "\""
            << ", \"profile\": \"" << json_escape(profiles[s].description) << "\""
            << ", \"raw_bytes\": " << stream_raw_totals[s]
            << ", \"compressed_bytes\": " << stream_comp_totals[s]
            << ", \"ratio\": " << ratio
-           << "}" << (s + 1 < kNumStreams ? "," : "") << "\n";
+           << "}" << (s + 1 < num_streams ? "," : "") << "\n";
     }
     js << "  ]\n}\n";
 

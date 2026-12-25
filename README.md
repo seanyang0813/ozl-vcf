@@ -1,8 +1,38 @@
-# ozl-vcf (v0.2)
+# ozl-vcf (v0.3)
 
-Zero-backend, seekable **OpenZL** VCF container (`.vcf.ozl`), **WASM + TypeScript** HTTP Range reader (`@ozl/vcf`), and **"VCF X-Ray"** split-screen browser demo comparing `bgzip+tabix` vs `@ozl/vcf` live over static HTTP Range + CORS object storage.
+Seekable **OpenZL** VCF container (`.vcf.ozl`), **WASM + TypeScript** HTTP Range / local `Blob` reader (`@ozl/vcf`), and **gnomAD-style Explorer + self-serve `Open .vcf.ozl` Viewer** running live over static HTTP Range + CORS object storage.
 
-- **Full Reproducible Benchmark Report:** [benchmark/REPORT.md](./benchmark/REPORT.md) (raw data: [benchmark/results.json](./benchmark/results.json))
+- **Live Public Demo (Cloud Run):** https://ozl-vcf-demo-1062625120557.us-west1.run.app (try **`#/open`** for zero-backend ClinVar, gnomAD v4.1, 1000G, custom URL, or local drag-and-drop `.vcf.ozl`)
+- **v0.3 4-Way Format Benchmark (`bgzip+tabix` vs `BCF+CSI` vs `VCF Zarr` vs `ozl-vcf`):** [benchmark/REPORT_V03.md](./benchmark/REPORT_V03.md) ([benchmark/v03_results.json](./benchmark/v03_results.json))
+- **v0.2 5-Chromosome & Network-Latency Report:** [benchmark/REPORT.md](./benchmark/REPORT.md) ([benchmark/results.json](./benchmark/results.json))
+
+---
+
+## v0.3 Highlights (`OZLVCF03` Dual-Dataset Primitive: Hot/Cold `INFO` + 4-Way Benchmark)
+
+v0.3 extends `.vcf.ozl` with **Section A2 Named Hot `INFO` Sub-Streams** (`--hot-info KEY1,KEY2,...,vep_summary`), making the same single-file container effective for **both** multi-sample cohort VCFs (skipping `FORMAT/GT`) **and** sites-only reference VCFs like ClinVar and gnomAD v4.1 (skipping 97% cold `INFO` QC histograms):
+
+### 4-Way Storage & Object-Count Comparison (Real Datasets)
+
+| Dataset | `bgzip+tabix` (2 files) | `BCF+CSI` (2 files) | `VCF Zarr` (`bio2zarr`) | `ozl-vcf` v0.3 (1 file) | Compression vs `bgzip` |
+|---|---:|---:|---:|---:|---:|
+| **ClinVar GRCh37 `chr17`** (279k variants, sites-only) | 12.04 MB | 13.59 MB | 9.84 MB (**12,710 files**) | **9.39 MB** (1 file) | **1.28×** |
+| **1000G Phase 3 `chr22`** (100 samples, 1.10M variants) | 32.62 MB | 32.11 MB | 31.18 MB (**38,304 files**) | **21.46 MB** (1 file) | **1.52×** |
+| **1000G Phase 3 `chr17`** (2,504 samples, 2.33M variants) | 414.56 MB | 347.45 MB | — | **102.65 MB** (1 file) | **4.04×** |
+| **gnomAD v4.1 Exomes FULL `chr21`** (2.19M variants, sites-only) | 2,146.09 MB | — | — | **847.12 MB** (1 file) | **2.53×** |
+
+### Regional Pan Wire Bytes (Hot `INFO` Skipping & `FORMAT/GT` Skipping)
+
+| Query | Variants | `bgzip+tabix` | `BCF+CSI` | `ozl-vcf` v0.3 | Range Reqs | Byte Reduction vs `bgzip` |
+|---|---:|---:|---:|---:|---:|---:|
+| **gnomAD v4.1 FULL `chr21`** — 1 Mb `APP` (Site + 11 Hot `INFO` + VEP) | 46,363 | 38.97 MB | 29.78 MB | **422.7 KB** | 2 | **94.4×** |
+| **gnomAD v4.1 `chr21`** — 5 Mb `APP–SOD1` (Site + 11 Hot `INFO` + VEP) | 180,975 | 144.45 MB | 109.31 MB | **1.63 MB** | 2 | **88.9×** |
+| **ClinVar `chr17`** — 1 Mb `BRCA1` (Site + 8 Hot `INFO`) | 18,161 | 985.3 KB | 1.08 MB | **171.1 KB** | 2 | **5.8×** |
+| **1000G `chr17` (2,504s)** — 1 Mb `BRCA1` (Site + AF, GT skipped) | 28,185 | 4.89 MB | 4.11 MB | **81.2 KB** | 1 | **61.6×** |
+
+- **100.00% Exact Hot `INFO` Verification**: **0 mismatches** across 15,383 ClinVar `BRCA1` variants and 14,172 gnomAD v4.1 `APP` variants vs `tabix` ground truth.
+- **Zero-Upload Local File Reader**: `OzlVcfReader.openFile(file: Blob)` reads any local `.vcf.ozl` via `Blob.slice()`.
+- **Runnable IGV.js Custom Track**: [examples/igv-ozl-track/index.html](./examples/igv-ozl-track/index.html) (35-line adapter).
 
 ---
 

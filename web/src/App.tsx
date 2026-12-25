@@ -5,12 +5,14 @@ import {
   type IconicRsId,
 } from './lib/hybridClient';
 import { GnomadExplorer, type ExplorerRoute } from './views/GnomadExplorer';
+import { CustomOzlViewer } from './views/CustomOzlViewer';
 import { ThreeWayRace } from './views/ThreeWayRace';
 import { VcfXRayClassic } from './views/VcfXRayClassic';
 import { DeployAndBenchmarks } from './views/DeployAndBenchmarks';
 
 type AppView =
   | { section: 'explorer'; route: ExplorerRoute }
+  | { section: 'open' }
   | { section: 'benchmarks'; sub: 'race' | 'xray' | 'deploy' };
 
 function parseHash(): AppView {
@@ -22,6 +24,7 @@ function parseHash(): AppView {
   if (!raw) return { section: 'explorer', route: { kind: 'home' } };
 
   const lower = raw.toLowerCase();
+  if (lower === 'open') return { section: 'open' };
   if (lower === 'benchmarks' || lower === 'race') return { section: 'benchmarks', sub: 'race' };
   if (lower === 'xray') return { section: 'benchmarks', sub: 'xray' };
   if (lower === 'deploy') return { section: 'benchmarks', sub: 'deploy' };
@@ -146,10 +149,11 @@ export function App() {
   }
 
   const isExplorer = view.section === 'explorer';
-  const showNavSearch = !isExplorer || view.route.kind !== 'home';
+  const isOpen = view.section === 'open';
+  const showNavSearch = isExplorer && view.route.kind !== 'home';
 
   return (
-    <div className={isExplorer ? 'gn-shell' : 'shell-root'}>
+    <div className={isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
       {/* Slim gnomAD-style top header */}
       <header className="gn-navbar">
         <a
@@ -161,7 +165,7 @@ export function App() {
           }}
         >
           <span className="gn-brand-name">ozl-vcf</span>
-          <span className="gn-brand-tag">GRCh37</span>
+          <span className="gn-brand-tag">v0.3</span>
         </a>
 
         {showNavSearch && (
@@ -194,8 +198,18 @@ export function App() {
             Explorer
           </a>
           <a
+            href="#/open"
+            className={`gn-nav-link ${isOpen ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#/open');
+            }}
+          >
+            Open .vcf.ozl
+          </a>
+          <a
             href="#/benchmarks"
-            className={`gn-nav-link ${!isExplorer ? 'active' : ''}`}
+            className={`gn-nav-link ${view.section === 'benchmarks' ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
               navigate('#/benchmarks');
@@ -216,6 +230,10 @@ export function App() {
             onSearchQuery={(q) => void handleGlobalSearch(q)}
             searchError={searchError}
           />
+        </main>
+      ) : isOpen ? (
+        <main className="gn-main">
+          <CustomOzlViewer />
         </main>
       ) : (
         <main className="shell-main">

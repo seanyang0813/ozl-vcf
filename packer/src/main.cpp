@@ -2,19 +2,22 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 static void print_usage() {
     std::cerr << "Usage:\n"
               << "  ozl-vcf pack <input.vcf.gz> -o <output.vcf.ozl> [options]\n\n"
               << "Options:\n"
-              << "  -o <path>                 Output .vcf.ozl v0.2 file path (required)\n"
+              << "  -o <path>                 Output .vcf.ozl file path (required)\n"
               << "  --chunk-size <N>          Variants per chunk (default: 3072)\n"
               << "  --train-chunks <N>        Chunks used to select OpenZL profiles (default: 10)\n"
               << "  --threads <N>             Worker threads (default: 4)\n"
               << "  --bloom-bits <N>          Bloom bits per variant (default: 18)\n"
               << "  --bloom-shards <N>        Bloom filter shards (default: 16)\n"
-              << "  --no-info                 Omit verbatim INFO stream (Stream 6) for slim mode\n"
+              << "  --hot-info <K1,K2,...>    Promote named INFO keys into typed Hot INFO streams (OZLVCF03)\n"
+              << "                            Supports virtual key 'vep_summary' for gnomAD/VEP transcripts\n"
+              << "  --no-info                 Omit cold/overflow INFO stream (Stream 6) for slim mode\n"
               << "  --benchmark-json <path>   Write JSON benchmark report to file\n";
 }
 
@@ -39,6 +42,12 @@ int main(int argc, char** argv) {
             opts.bloom_bits_per_variant = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
         } else if (arg == "--bloom-shards" && i + 1 < argc) {
             opts.bloom_shards = static_cast<uint32_t>(std::strtoul(argv[++i], nullptr, 10));
+        } else if (arg == "--hot-info" && i + 1 < argc) {
+            std::stringstream ss(argv[++i]);
+            std::string tok;
+            while (std::getline(ss, tok, ',')) {
+                if (!tok.empty()) opts.hot_info_keys.push_back(tok);
+            }
         } else if (arg == "--no-info") {
             opts.include_info = false;
         } else if (arg == "--benchmark-json" && i + 1 < argc) {

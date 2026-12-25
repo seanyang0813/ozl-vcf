@@ -1,4 +1,4 @@
-import { ChunkIndexEntry } from './types.js';
+import { ChunkIndexEntry, HotInfoColumnData, HotInfoFieldType } from './types.js';
 
 const textDecoder = new TextDecoder('ascii');
 const utf8Decoder = new TextDecoder('utf-8');
@@ -225,6 +225,70 @@ export function decodeStream6Info(raw: Uint8Array, numVariants: number): string[
     }
   }
   return infos;
+}
+
+export function decodeHotInfoStream(
+  raw: Uint8Array,
+  numVariants: number,
+  type: HotInfoFieldType
+): HotInfoColumnData {
+  if (type === 'u32') {
+    if (raw.byteLength === 0) {
+      const out = new Uint32Array(numVariants);
+      out.fill(0xffffffff);
+      return out;
+    }
+    if (raw.byteOffset % 4 === 0 && raw.byteLength >= numVariants * 4) {
+      return new Uint32Array(raw.buffer, raw.byteOffset, numVariants);
+    }
+    const out = new Uint32Array(numVariants);
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    for (let i = 0; i < numVariants; i++) {
+      out[i] = dv.getUint32(i * 4, true);
+    }
+    return out;
+  }
+  if (type === 'f32') {
+    if (raw.byteLength === 0) {
+      const out = new Float32Array(numVariants);
+      out.fill(NaN);
+      return out;
+    }
+    if (raw.byteOffset % 4 === 0 && raw.byteLength >= numVariants * 4) {
+      return new Float32Array(raw.buffer, raw.byteOffset, numVariants);
+    }
+    const out = new Float32Array(numVariants);
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    for (let i = 0; i < numVariants; i++) {
+      out[i] = dv.getFloat32(i * 4, true);
+    }
+    return out;
+  }
+  if (type === 'flag') {
+    const out = new Uint8Array(numVariants);
+    if (raw.byteLength === 0) return out;
+    for (let i = 0; i < numVariants; i++) {
+      out[i] = (raw[i >>> 3] >>> (i & 7)) & 1;
+    }
+    return out;
+  }
+  // 'str'
+  const out = new Array<string>(numVariants);
+  if (raw.byteLength === 0) {
+    out.fill('');
+    return out;
+  }
+  const st = { pos: 0 };
+  for (let i = 0; i < numVariants; i++) {
+    const len = readUleb128(raw, st);
+    if (len === 0) {
+      out[i] = '';
+    } else {
+      out[i] = utf8Decoder.decode(raw.subarray(st.pos, st.pos + len));
+      st.pos += len;
+    }
+  }
+  return out;
 }
 
 export interface DecodedStream7 {

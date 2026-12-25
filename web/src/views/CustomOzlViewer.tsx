@@ -1,0 +1,821 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { OzlVcfReader, type QueryTelemetry, type StreamName, type VariantColumnarBatch } from '@ozl/vcf';
+
+interface BuiltinPack {
+  id: string;
+  label: string;
+  badge: string;
+  description: string;
+  url: string;
+  defaultStart: number;
+  defaultEnd: number;
+  defaultHotCols?: string[];
+}
+
+function getDataBase(): string {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
+  const port = typeof window !== 'undefined' ? window.location.port : '';
+  if ((host === '127.0.0.1' || host === 'localhost') && (port === '5173' || port === '4173')) {
+    return `${window.location.protocol}//${host}:8788`;
+  }
+  return '';
+}
+
+function fmtBytes(b: number): string {
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function fmtHotVal(val: number | string | undefined, type: string): string {
+  if (val === undefined || val === null) return '—';
+  if (typeof val === 'string') return val || '—';
+  if (type === 'u32') return val === 0xffffffff ? '—' : val.toLocaleString();
+  if (type === 'f32') {
+    if (Number.isNaN(val)) return '—';
+    if (val === 0) return '0';
+    return val < 0.001 ? val.toExponential(2) : val.toFixed(4);
+  }
+  if (type === 'flag') return val ? 'YES' : '—';
+  return String(val);
+}
+
+export function CustomOzlViewer() {
+  const dataBase = useMemo(() => getDataBase(), []);
+  const builtins: BuiltinPack[] = useMemo(
+    () => [
+      {
+        id: 'clinvar_chr17',
+        label: 'ClinVar GRCh37 chr17',
+        badge: 'OZLVCF03 · Sites-Only Hot INFO',
+        description: '279k clinical variants · 8 Hot INFO streams (CLNSIG, CLNDN, GENEINFO, MC…)',
+        url: `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl`,
+        defaultStart: 41196312,
+        defaultEnd: 41277500,
+        defaultHotCols: ['CLNSIG', 'GENEINFO', 'CLNDN', 'CLNREVSTAT'],
+      },
+      {
+        id: 'gnomad_chr21',
+        label: 'gnomAD v4.1 Exomes chr21',
+        badge: 'OZLVCF03 · Sites-Only Hot INFO',
+        description: 'APP / SOD1 clinical locus · 11 Hot INFO streams incl. VEP & ancestry AFs (skips 97% cold QC)',
+        url: `${dataBase}/data/corpus/gnomad_v41_chr21_demo.vcf.ozl`,
+        defaultStart: 25880000,
+        defaultEnd: 26172000,
+        defaultHotCols: ['vep_summary', 'AC', 'AN', 'nhomalt', 'grpmax', 'AF_nfe'],
+      },
+      {
+        id: '1kgp3_chr17',
+        label: '1000 Genomes chr17 (2,504s)',
+        badge: 'OZLVCF02 · Multi-Sample GT Skip',
+        description: '2.33M variants × 2,504 samples · skips 99% FORMAT/GT on pan, lazy-loads GT on click',
+        url: `${dataBase}/data/corpus/1kgp3_chr17.vcf.ozl`,
+        defaultStart: 41196312,
+        defaultEnd: 41277500,
+      },
+    ],
+    [dataBase]
+  );
+
+  const [urlInput, setUrlInput] = useState(builtins[0].url);
+  const [activeLabel, setActiveLabel] = useState<string>('');
+  const [reader, setReader] = useState<OzlVcfReader | null>(null);
+  const [loadingOpen, setLoadingOpen] = useState(false);
+  const [loadingQuery, setLoadingQuery] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [startPos, setStartPos] = useState<number>(41196312);
+  const [endPos, setEndPos] = useState<number>(41277500);
+  const [selectedHotCols, setSelectedHotCols] = useState<string[]>([]);
+  const [batch, setBatch] = useState<VariantColumnarBatch | null>(null);
+  const [telemetry, setTelemetry] = useState<QueryTelemetry | null>(null);
+
+  const [rsidInput, setRsidInput] = useState('');
+  const [rsidNote, setRsidNote] = useState<string | null>(null);
+
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailData, setDetailData] = useState<{
+    kind: 'info' | 'gt';
+    pos: number;
+    coldInfo?: string;
+    gtSummary?: { homRef: number; het: number; homAlt: number; other: number; samplePreview: string[] };
+    telemetry: QueryTelemetry;
+  } | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function runQuery(
+    rdr: OzlVcfReader,
+    s: number,
+    e: number,
+    hotCols: string[]
+  ) {
+    setLoadingQuery(true);
+    setError(null);
+    setSelectedIdx(null);
+    setDetailData(null);
+    try {
+      const streams: StreamName[] = ['pos', 'alleles', 'qual', 'af'];
+      for (const col of hotCols) {
+        streams.push(`info:${col}`);
+      }
+      const res = await rdr.queryRegion(s, e, streams, { bypassCache: true });
+      setBatch(res.variants);
+      setTelemetry(res.telemetry);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingQuery(false);
+    }
+  }
+
+  async function openUrl(
+    url: string,
+    label: string,
+    defStart?: number,
+    defEnd?: number,
+    defHotCols?: string[]
+  ) {
+    setLoadingOpen(true);
+    setError(null);
+    setRsidNote(null);
+    try {
+      const rdr = await OzlVcfReader.open(url, { wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm` });
+      setReader(rdr);
+      setActiveLabel(label);
+      setUrlInput(url);
+
+      const firstChunk = rdr.chunks[0];
+      const s = defStart ?? (firstChunk ? firstChunk.startPos : 1);
+      const e = defEnd ?? (firstChunk ? Math.min(firstChunk.startPos + 250000, firstChunk.endPos) : 250000);
+      setStartPos(s);
+      setEndPos(e);
+
+      const availHot = (rdr.header.hot_info_fields ?? []).map((f) => f.name);
+      const chosenHot = defHotCols
+        ? defHotCols.filter((c) => availHot.includes(c))
+        : availHot.slice(0, 5);
+      setSelectedHotCols(chosenHot);
+
+      await runQuery(rdr, s, e, chosenHot);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingOpen(false);
+    }
+  }
+
+  async function openLocalFile(file: File) {
+    setLoadingOpen(true);
+    setError(null);
+    setRsidNote(null);
+    try {
+      const rdr = await OzlVcfReader.openFile(file, { wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm` });
+      setReader(rdr);
+      setActiveLabel(`Local file: ${file.name}`);
+      setUrlInput(`local://${file.name}`);
+
+      const firstChunk = rdr.chunks[0];
+      const s = firstChunk ? firstChunk.startPos : 1;
+      const e = firstChunk ? Math.min(firstChunk.startPos + 500000, rdr.chunks[rdr.chunks.length - 1].endPos) : 500000;
+      setStartPos(s);
+      setEndPos(e);
+
+      const availHot = (rdr.header.hot_info_fields ?? []).map((f) => f.name);
+      const chosenHot = availHot.slice(0, 5);
+      setSelectedHotCols(chosenHot);
+
+      await runQuery(rdr, s, e, chosenHot);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingOpen(false);
+    }
+  }
+
+  async function handleInspectRow(idx: number) {
+    if (!reader || !batch) return;
+    const pos = batch.pos[idx];
+    setSelectedIdx(idx);
+    setDetailLoading(true);
+    setDetailData(null);
+    try {
+      if (reader.header.num_samples > 0) {
+        const res = await reader.getGenotypes(pos, { bypassCache: true });
+        let homRef = 0;
+        let het = 0;
+        let homAlt = 0;
+        let other = 0;
+        const strs = res.gtStrings ?? [];
+        for (let i = 0; i < strs.length; i++) {
+          const g = strs[i];
+          if (g === '0|0' || g === '0/0') homRef++;
+          else if (g === '0|1' || g === '1|0' || g === '0/1' || g === '1/0') het++;
+          else if (g === '1|1' || g === '1/1') homAlt++;
+          else other++;
+        }
+        const preview = reader.header.sample_names.slice(0, 12).map((s, i) => `${s}: ${strs[i] ?? res.gt[i]}`);
+        setDetailData({
+          kind: 'gt',
+          pos,
+          gtSummary: { homRef, het, homAlt, other, samplePreview: preview },
+          telemetry: res.telemetry,
+        });
+      } else {
+        const res = await reader.queryRegion(pos, pos, ['pos', 'info'], { bypassCache: true });
+        setDetailData({
+          kind: 'info',
+          pos,
+          coldInfo: res.variants.info?.[0] ?? '.',
+          telemetry: res.telemetry,
+        });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  async function handleRsIdSearch() {
+    if (!reader || !rsidInput.trim()) return;
+    setLoadingQuery(true);
+    setRsidNote(null);
+    setError(null);
+    try {
+      const res = await reader.searchRsId(rsidInput.trim(), { bypassCache: true });
+      if (res.variant) {
+        const v = res.variant;
+        setRsidNote(
+          `Found ${v.id} at ${v.contig}:${v.pos.toLocaleString()} (${v.ref}>${v.alt}) in ${fmtBytes(
+            res.telemetry.bytesTransferred
+          )} (${res.telemetry.httpRequests} reqs, ${(res.telemetry.fetchMs + res.telemetry.decodeMs).toFixed(1)} ms)`
+        );
+        const s = Math.max(1, v.pos - 25000);
+        const e = v.pos + 25000;
+        setStartPos(s);
+        setEndPos(e);
+        await runQuery(reader, s, e, selectedHotCols);
+      } else {
+        setRsidNote(`'${rsidInput.trim()}' not found in ${activeLabel} (${fmtBytes(res.telemetry.bytesTransferred)} probed).`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingQuery(false);
+    }
+  }
+
+  useEffect(() => {
+    const first = builtins[0];
+    void openUrl(first.url, first.label, first.defaultStart, first.defaultEnd, first.defaultHotCols);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const hotSpecs = reader?.header.hot_info_fields ?? [];
+  const hotTypeMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const f of hotSpecs) m.set(f.name, f.type);
+    return m;
+  }, [hotSpecs]);
+
+  const rowsShown = Math.min(batch?.count ?? 0, 200);
+
+  return (
+    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 20px 60px', color: '#0f172a' }}>
+      <div style={{ marginBottom: 20 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>
+          Open any <code style={{ fontFamily: 'monospace', fontSize: 20 }}>.vcf.ozl</code> Container
+        </h1>
+        <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>
+          Zero-backend browser reader powered by <code>@ozl/vcf</code> (WASM + HTTP Range / local{' '}
+          <code>Blob.slice()</code>). Works on both multi-sample cohorts (skips <code>FORMAT/GT</code>) and
+          sites-only reference VCFs like ClinVar &amp; gnomAD v4.1 (skips cold <code>INFO</code> QC histograms).
+        </p>
+      </div>
+
+      {/* 3 Built-in Dual-Dataset Packs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12, marginBottom: 16 }}>
+        {builtins.map((b) => {
+          const isActive = activeLabel === b.label;
+          return (
+            <button
+              key={b.id}
+              onClick={() => void openUrl(b.url, b.label, b.defaultStart, b.defaultEnd, b.defaultHotCols)}
+              style={{
+                textAlign: 'left',
+                padding: '12px 14px',
+                borderRadius: 8,
+                border: isActive ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                background: isActive ? '#eff6ff' : '#ffffff',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                <span style={{ fontWeight: 600, fontSize: 14, color: '#0f172a' }}>{b.label}</span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: '2px 7px',
+                    borderRadius: 99,
+                    background: b.badge.includes('OZLVCF03') ? '#dcfce7' : '#e0e7ff',
+                    color: b.badge.includes('OZLVCF03') ? '#166534' : '#3730a3',
+                  }}
+                >
+                  {b.badge}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: '#475569', lineHeight: 1.4 }}>{b.description}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Custom URL + Local File Dropbar */}
+      <div
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          const f = e.dataTransfer.files?.[0];
+          if (f) void openLocalFile(f);
+        }}
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 10,
+          alignItems: 'center',
+          padding: 12,
+          borderRadius: 8,
+          border: '1px dashed #94a3b8',
+          background: '#f8fafc',
+          marginBottom: 18,
+        }}
+      >
+        <input
+          type="text"
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          placeholder="https://bucket.example.com/chr21.vcf.ozl"
+          style={{
+            flex: '1 1 360px',
+            padding: '8px 10px',
+            borderRadius: 6,
+            border: '1px solid #cbd5e1',
+            fontSize: 13,
+            fontFamily: 'monospace',
+          }}
+        />
+        <button
+          onClick={() => void openUrl(urlInput.trim(), urlInput.trim())}
+          disabled={loadingOpen || !urlInput.trim()}
+          style={{
+            padding: '8px 14px',
+            borderRadius: 6,
+            border: 'none',
+            background: '#2563eb',
+            color: '#fff',
+            fontWeight: 600,
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          {loadingOpen ? 'Opening…' : 'Open URL'}
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".ozl,.vcf.ozl"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void openLocalFile(f);
+          }}
+        />
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          style={{
+            padding: '8px 14px',
+            borderRadius: 6,
+            border: '1px solid #cbd5e1',
+            background: '#fff',
+            color: '#0f172a',
+            fontWeight: 600,
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Browse / Drop Local .vcf.ozl
+        </button>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            borderRadius: 6,
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#991b1b',
+            fontSize: 13,
+            marginBottom: 16,
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Container Schema & Query Controls */}
+      {reader && (
+        <>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 16,
+              padding: '12px 16px',
+              borderRadius: 8,
+              background: '#fff',
+              border: '1px solid #e2e8f0',
+              marginBottom: 14,
+              fontSize: 13,
+            }}
+          >
+            <div>
+              <span style={{ color: '#64748b' }}>Format: </span>
+              <strong>OZLVCF0{reader.version}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#64748b' }}>Contig: </span>
+              <strong>{reader.header.contig}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#64748b' }}>Samples: </span>
+              <strong>{reader.header.num_samples === 0 ? '0 (sites-only)' : reader.header.num_samples.toLocaleString()}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#64748b' }}>Chunks: </span>
+              <strong>{reader.header.num_chunks}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#64748b' }}>Container Size: </span>
+              <strong>{fmtBytes(reader.fileSize)}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#64748b' }}>Hot INFO Streams: </span>
+              <strong>{hotSpecs.length}</strong>
+            </div>
+          </div>
+
+          {/* Hot INFO Column Picker (OZLVCF03) */}
+          {hotSpecs.length > 0 && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: 8,
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                marginBottom: 14,
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 8 }}>
+                Section A2 — Select Hot INFO Sub-Streams to Fetch (Cold INFO skipped until row click):
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {hotSpecs.map((f) => {
+                  const checked = selectedHotCols.includes(f.name);
+                  return (
+                    <label
+                      key={f.name}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '4px 9px',
+                        borderRadius: 6,
+                        border: checked ? '1px solid #2563eb' : '1px solid #cbd5e1',
+                        background: checked ? '#eff6ff' : '#fff',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          const next = checked
+                            ? selectedHotCols.filter((c) => c !== f.name)
+                            : [...selectedHotCols, f.name];
+                          setSelectedHotCols(next);
+                          void runQuery(reader, startPos, endPos, next);
+                        }}
+                      />
+                      <span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{f.name}</span>
+                      <span style={{ color: '#64748b', fontSize: 11 }}>({f.type})</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Region + rsID Bar */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
+            <label style={{ fontSize: 13, color: '#475569' }}>
+              Start:{' '}
+              <input
+                type="number"
+                value={startPos}
+                onChange={(e) => setStartPos(parseInt(e.target.value, 10) || 1)}
+                style={{ width: 120, padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontFamily: 'monospace' }}
+              />
+            </label>
+            <label style={{ fontSize: 13, color: '#475569' }}>
+              End:{' '}
+              <input
+                type="number"
+                value={endPos}
+                onChange={(e) => setEndPos(parseInt(e.target.value, 10) || 1)}
+                style={{ width: 120, padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontFamily: 'monospace' }}
+              />
+            </label>
+            <button
+              onClick={() => void runQuery(reader, startPos, endPos, selectedHotCols)}
+              disabled={loadingQuery}
+              style={{
+                padding: '6px 14px',
+                borderRadius: 6,
+                border: 'none',
+                background: '#0f172a',
+                color: '#fff',
+                fontWeight: 600,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              {loadingQuery ? 'Fetching…' : 'Query Region'}
+            </button>
+            <button
+              onClick={() => {
+                const span = Math.max(100000, endPos - startPos);
+                const ns = startPos + span;
+                const ne = endPos + span;
+                setStartPos(ns);
+                setEndPos(ne);
+                void runQuery(reader, ns, ne, selectedHotCols);
+              }}
+              style={{
+                padding: '6px 10px',
+                borderRadius: 6,
+                border: '1px solid #cbd5e1',
+                background: '#fff',
+                fontSize: 12,
+                cursor: 'pointer',
+              }}
+            >
+              Pan Right →
+            </button>
+
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="text"
+                value={rsidInput}
+                onChange={(e) => setRsidInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleRsIdSearch();
+                }}
+                placeholder="Bloom ID search (e.g. rs1799950)"
+                style={{ width: 210, padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+              />
+              <button
+                onClick={() => void handleRsIdSearch()}
+                disabled={loadingQuery || !rsidInput.trim()}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  border: '1px solid #cbd5e1',
+                  background: '#fff',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Search ID
+              </button>
+            </div>
+          </div>
+
+          {rsidNote && (
+            <div style={{ padding: '8px 12px', borderRadius: 6, background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', fontSize: 13, marginBottom: 12 }}>
+              {rsidNote}
+            </div>
+          )}
+
+          {/* Live Telemetry Bar */}
+          {telemetry && batch && (
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: 20,
+                padding: '10px 16px',
+                borderRadius: 8,
+                background: '#0f172a',
+                color: '#f8fafc',
+                fontSize: 13,
+                marginBottom: 14,
+              }}
+            >
+              <div>
+                <span style={{ color: '#94a3b8' }}>Wire Bytes: </span>
+                <strong style={{ color: '#4ade80' }}>{fmtBytes(telemetry.bytesTransferred)}</strong>
+              </div>
+              <div>
+                <span style={{ color: '#94a3b8' }}>Range Reqs: </span>
+                <strong>{telemetry.httpRequests}</strong>
+              </div>
+              <div>
+                <span style={{ color: '#94a3b8' }}>Fetch: </span>
+                <strong>{telemetry.fetchMs.toFixed(1)} ms</strong>
+              </div>
+              <div>
+                <span style={{ color: '#94a3b8' }}>WASM Decode: </span>
+                <strong>{telemetry.decodeMs.toFixed(1)} ms</strong>
+              </div>
+              <div>
+                <span style={{ color: '#94a3b8' }}>Variants: </span>
+                <strong>{batch.count.toLocaleString()}</strong>
+              </div>
+              <div style={{ marginLeft: 'auto', color: '#93c5fd' }}>
+                {reader.header.num_samples === 0
+                  ? 'Skipped: Cold INFO QC histograms (Stream 6)'
+                  : `Skipped: ${reader.header.num_samples.toLocaleString()}-sample FORMAT/GT (Streams 5 & 7)`}
+              </div>
+            </div>
+          )}
+
+          {/* Lazy Row Detail Drawer */}
+          {(detailLoading || detailData) && (
+            <div
+              style={{
+                padding: '12px 16px',
+                borderRadius: 8,
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                marginBottom: 14,
+                fontSize: 13,
+              }}
+            >
+              {detailLoading ? (
+                <span>Lazy-fetching Stream {reader.header.num_samples > 0 ? '5+7 (Genotypes)' : '6 (Cold INFO)'}…</span>
+              ) : detailData?.kind === 'info' ? (
+                <div>
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>
+                    Lazy Cold INFO at {reader.header.contig}:{detailData.pos.toLocaleString()} ·{' '}
+                    <span style={{ color: '#0369a1' }}>
+                      {fmtBytes(detailData.telemetry.bytesTransferred)} ({detailData.telemetry.httpRequests} Range req,{' '}
+                      {(detailData.telemetry.fetchMs + detailData.telemetry.decodeMs).toFixed(1)} ms)
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      maxHeight: 140,
+                      overflow: 'auto',
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      background: '#fff',
+                      padding: 8,
+                      borderRadius: 6,
+                      border: '1px solid #fcd34d',
+                      wordBreak: 'break-all',
+                    }}
+                  >
+                    {detailData.coldInfo}
+                  </div>
+                </div>
+              ) : detailData?.gtSummary ? (
+                <div>
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>
+                    Lazy Genotypes ({reader.header.num_samples.toLocaleString()} samples) at {reader.header.contig}:
+                    {detailData.pos.toLocaleString()} ·{' '}
+                    <span style={{ color: '#0369a1' }}>
+                      {fmtBytes(detailData.telemetry.bytesTransferred)} ({detailData.telemetry.httpRequests} Range req,{' '}
+                      {(detailData.telemetry.fetchMs + detailData.telemetry.decodeMs).toFixed(1)} ms)
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 16, marginBottom: 6 }}>
+                    <span>0/0: <strong>{detailData.gtSummary.homRef.toLocaleString()}</strong></span>
+                    <span>0/1: <strong>{detailData.gtSummary.het.toLocaleString()}</strong></span>
+                    <span>1/1: <strong>{detailData.gtSummary.homAlt.toLocaleString()}</strong></span>
+                    {detailData.gtSummary.other > 0 && (
+                      <span>Other/Missing: <strong>{detailData.gtSummary.other.toLocaleString()}</strong></span>
+                    )}
+                  </div>
+                  <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#475569' }}>
+                    {detailData.gtSummary.samplePreview.join(' · ')}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {/* Variant Table */}
+          {batch && (
+            <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: 8, background: '#fff' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+                    <th style={{ padding: '8px 10px' }}>Position</th>
+                    <th style={{ padding: '8px 10px' }}>Alleles</th>
+                    <th style={{ padding: '8px 10px' }}>FILTER</th>
+                    <th style={{ padding: '8px 10px' }}>AF</th>
+                    {selectedHotCols.map((col) => (
+                      <th key={col} style={{ padding: '8px 10px', fontFamily: 'monospace' }}>
+                        {col}
+                      </th>
+                    ))}
+                    <th style={{ padding: '8px 10px' }}>Inspect</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rowsShown === 0 ? (
+                    <tr>
+                      <td colSpan={5 + selectedHotCols.length} style={{ padding: 24, textAlign: 'center', color: '#64748b' }}>
+                        No variants in {reader.header.contig}:{startPos.toLocaleString()}-{endPos.toLocaleString()}.
+                      </td>
+                    </tr>
+                  ) : (
+                    Array.from({ length: rowsShown }, (_, i) => {
+                      const isSel = selectedIdx === i;
+                      const ref = batch.ref?.[i] ?? '';
+                      const alt = batch.alt?.[i] ?? '';
+                      const allelesStr =
+                        ref.length + alt.length > 24 ? `${ref.slice(0, 10)}…>${alt.slice(0, 10)}…` : `${ref}>${alt}`;
+                      const afVal = batch.af?.[i];
+                      return (
+                        <tr
+                          key={`${batch.pos[i]}-${i}`}
+                          onClick={() => void handleInspectRow(i)}
+                          style={{
+                            borderBottom: '1px solid #f1f5f9',
+                            background: isSel ? '#fefce8' : i % 2 === 0 ? '#fff' : '#fafafa',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <td style={{ padding: '7px 10px', fontFamily: 'monospace', fontWeight: 600 }}>
+                            {reader.header.contig}:{batch.pos[i].toLocaleString()}
+                          </td>
+                          <td style={{ padding: '7px 10px', fontFamily: 'monospace' }}>{allelesStr}</td>
+                          <td style={{ padding: '7px 10px' }}>{batch.filter?.[i] ?? '.'}</td>
+                          <td style={{ padding: '7px 10px', fontFamily: 'monospace' }}>
+                            {afVal === undefined || Number.isNaN(afVal)
+                              ? '—'
+                              : afVal === 0
+                              ? '0'
+                              : afVal < 0.001
+                              ? afVal.toExponential(2)
+                              : afVal.toFixed(4)}
+                          </td>
+                          {selectedHotCols.map((col) => {
+                            const colData = batch.hotInfo?.[col];
+                            const rawVal = colData ? colData[i] : undefined;
+                            const s = fmtHotVal(rawVal, hotTypeMap.get(col) ?? 'str');
+                            return (
+                              <td
+                                key={col}
+                                style={{
+                                  padding: '7px 10px',
+                                  maxWidth: 240,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                                title={s}
+                              >
+                                {s}
+                              </td>
+                            );
+                          })}
+                          <td style={{ padding: '7px 10px', color: '#2563eb', fontWeight: 600 }}>
+                            {reader.header.num_samples > 0 ? 'GT →' : 'Cold INFO →'}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+              {batch.count > rowsShown && (
+                <div style={{ padding: '8px 12px', fontSize: 12, color: '#64748b', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
+                  Showing first {rowsShown.toLocaleString()} of {batch.count.toLocaleString()} variants in region.
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
