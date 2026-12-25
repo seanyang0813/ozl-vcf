@@ -1,9 +1,12 @@
 export interface ClinicalGene {
   symbol: string;
+  ensemblId?: string;
+  strand?: '+' | '-';
   chr: string;
   start: number;
   end: number;
   category: string;
+  fullName?: string;
   description: string;
 }
 
@@ -16,10 +19,19 @@ export interface ClinicalPanel {
 
 export interface IconicRsId {
   rsid: string;
+  variantId: string;
   chr: string;
   pos: number;
   gene: string;
   label: string;
+}
+
+export interface PopFreqs {
+  AFR: number | null;
+  AMR: number | null;
+  EAS: number | null;
+  EUR: number | null;
+  SAS: number | null;
 }
 
 export interface HybridTelemetry {
@@ -35,16 +47,49 @@ export interface HybridTelemetry {
 }
 
 export interface HybridVariantRow {
+  variantId?: string;
   contig: string;
   pos: number;
   id?: string;
   gene?: string | null;
   ref: string;
   alt: string;
-  qual?: number;
+  qual?: number | null;
   filter: string;
   af: number | null;
-  info?: string;
+  ac?: number | null;
+  an?: number | null;
+  dp?: number | null;
+  vt?: string;
+  exonic?: boolean;
+  multiallelic?: boolean;
+  aa?: string | null;
+  pops?: PopFreqs;
+  popmax?: { pop: string; af: number } | null;
+  info?: string | null;
+}
+
+export interface RegionSummary {
+  totalInRegion: number;
+  matchedCount: number;
+  snpCount: number;
+  indelCount: number;
+  svCount: number;
+  exonicCount: number;
+  rareCount: number;
+  singletonCount: number;
+}
+
+export interface LollipopPoint {
+  pos: number;
+  af: number;
+  vt: string;
+  exonic: boolean;
+  id: string;
+  variantId: string;
+  ref: string;
+  alt: string;
+  popmax: { pop: string; af: number } | null;
 }
 
 export interface HybridRegionResponse {
@@ -55,10 +100,12 @@ export interface HybridRegionResponse {
   gene: ClinicalGene | null;
   region: { start: number; end: number };
   afBelow: number | null;
+  summary?: RegionSummary;
   totalScanned: number;
   totalMatched: number;
   returnedCount: number;
   density: number[];
+  lollipops?: LollipopPoint[];
   variants: HybridVariantRow[];
   telemetry: HybridTelemetry & {
     queryPlan?: {
@@ -100,7 +147,7 @@ export interface HybridRsIdResponse {
   found: boolean;
   chromosomesSearched: number;
   gene: ClinicalGene | null;
-  variant: (HybridVariantRow & { id: string; alleleCount?: number }) | null;
+  variant: (HybridVariantRow & { id: string; variantId?: string; alleleCount?: number }) | null;
   telemetry: HybridTelemetry;
 }
 
@@ -111,6 +158,7 @@ export interface HybridGenotypeResponse {
   numSamples: number;
   format: string;
   info: string | null;
+  variant?: HybridVariantRow;
   summary: {
     homRef: number;
     het: number;
@@ -125,6 +173,42 @@ export interface HybridGenotypeResponse {
   telemetry: HybridTelemetry;
 }
 
+export interface VariantDetailResponse {
+  mode: string;
+  substrate: string;
+  gene: ClinicalGene | null;
+  variant: HybridVariantRow & { variantId: string };
+  numSamples: number;
+  format: string;
+  summary: {
+    homRef: number;
+    het: number;
+    homAlt: number;
+    missing: number;
+    multiallelic: number;
+    unphased: number;
+    gtAf: number;
+  };
+  carriers: Array<{ sample: string; gt: string }>;
+  samplePreview: Array<{ sample: string; gt: string }>;
+  telemetry: HybridTelemetry;
+}
+
+export interface RichFilterOptions {
+  rich?: boolean;
+  vt?: string;
+  exonic?: boolean;
+  passOnly?: boolean;
+  singleton?: boolean;
+  afBelow?: number;
+  afAbove?: number;
+  q?: string;
+  sort?: string;
+  limit?: number;
+  includeInfo?: boolean;
+  bypassCache?: boolean;
+}
+
 export function getHybridBaseUrl(): string {
   const params = new URLSearchParams(window.location.search);
   const override = params.get('hybridUrl');
@@ -134,6 +218,10 @@ export function getHybridBaseUrl(): string {
   if (envUrl) return envUrl.replace(/\/$/, '');
   const host = window.location.hostname;
   if (host !== 'localhost' && host !== '127.0.0.1') {
+    return '';
+  }
+  // If served on the unified port (e.g. 8085), use same-origin
+  if (window.location.port === '8085' || window.location.port === '8080') {
     return '';
   }
   return `${window.location.protocol}//${host}:8788`;
@@ -158,6 +246,24 @@ async function timedJson<T>(url: string, init?: RequestInit): Promise<{ data: T;
   return { data, wallMs, clientBytes: new TextEncoder().encode(text).byteLength };
 }
 
+function buildFilterQuery(opts?: RichFilterOptions): URLSearchParams {
+  const q = new URLSearchParams();
+  if (!opts) return q;
+  if (opts.rich) q.set('rich', '1');
+  if (opts.vt) q.set('vt', opts.vt);
+  if (opts.exonic) q.set('exonic', '1');
+  if (opts.passOnly) q.set('passOnly', '1');
+  if (opts.singleton) q.set('singleton', '1');
+  if (opts.afBelow !== undefined) q.set('afBelow', String(opts.afBelow));
+  if (opts.afAbove !== undefined) q.set('afAbove', String(opts.afAbove));
+  if (opts.q) q.set('q', opts.q);
+  if (opts.sort) q.set('sort', opts.sort);
+  if (opts.limit) q.set('limit', String(opts.limit));
+  if (opts.includeInfo) q.set('includeInfo', '1');
+  if (opts.bypassCache) q.set('bypassCache', '1');
+  return q;
+}
+
 export class HybridApiClient {
   constructor(public readonly baseUrl = getHybridBaseUrl()) {}
 
@@ -174,30 +280,34 @@ export class HybridApiClient {
     }>(`${this.baseUrl}/api/genes`);
   }
 
-  async queryGene(
-    symbol: string,
-    opts?: { afBelow?: number; includeInfo?: boolean; limit?: number; bypassCache?: boolean }
-  ) {
-    const q = new URLSearchParams();
-    if (opts?.afBelow !== undefined) q.set('afBelow', String(opts.afBelow));
-    if (opts?.includeInfo) q.set('includeInfo', '1');
-    if (opts?.limit) q.set('limit', String(opts.limit));
-    if (opts?.bypassCache) q.set('bypassCache', '1');
+  async queryGene(symbol: string, opts?: RichFilterOptions) {
+    const q = buildFilterQuery(opts);
     return timedJson<HybridRegionResponse>(`${this.baseUrl}/api/gene/${encodeURIComponent(symbol)}?${q.toString()}`);
   }
 
-  async queryRegion(
-    chr: string,
-    start: number,
-    end: number,
-    opts?: { afBelow?: number; includeInfo?: boolean; limit?: number; bypassCache?: boolean }
-  ) {
-    const q = new URLSearchParams({ chr, start: String(start), end: String(end) });
-    if (opts?.afBelow !== undefined) q.set('afBelow', String(opts.afBelow));
-    if (opts?.includeInfo) q.set('includeInfo', '1');
-    if (opts?.limit) q.set('limit', String(opts.limit));
-    if (opts?.bypassCache) q.set('bypassCache', '1');
+  async queryRegion(chr: string, start: number, end: number, opts?: RichFilterOptions) {
+    const q = buildFilterQuery(opts);
+    q.set('chr', chr);
+    q.set('start', String(start));
+    q.set('end', String(end));
     return timedJson<HybridRegionResponse>(`${this.baseUrl}/api/region?${q.toString()}`);
+  }
+
+  getCsvExportUrl(target: { gene?: string; chr?: string; start?: number; end?: number }, opts?: RichFilterOptions): string {
+    const q = buildFilterQuery({ ...opts, rich: true });
+    q.set('format', 'csv');
+    if (target.gene) {
+      return `${this.baseUrl}/api/gene/${encodeURIComponent(target.gene)}?${q.toString()}`;
+    }
+    q.set('chr', target.chr || '17');
+    q.set('start', String(target.start || 1));
+    q.set('end', String(target.end || 100000));
+    return `${this.baseUrl}/api/region?${q.toString()}`;
+  }
+
+  async getVariant(variantId: string, sampleLimit = 48) {
+    const q = new URLSearchParams({ sampleLimit: String(sampleLimit) });
+    return timedJson<VariantDetailResponse>(`${this.baseUrl}/api/variant/${encodeURIComponent(variantId)}?${q.toString()}`);
   }
 
   async queryPanel(body: {
