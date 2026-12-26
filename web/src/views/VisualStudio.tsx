@@ -39,6 +39,7 @@ import {
 } from '@ozl/vcf-widgets';
 import { ShareForPaperDrawer } from '../components/ShareForPaperDrawer';
 import { LocalTabixVcfReader } from '../lib/localTabix';
+import { getDemoOrigin } from '../lib/demoOrigin';
 
 interface StudioPreset {
   id: 'gnomad' | 'clinvar' | '1kgp3';
@@ -55,12 +56,7 @@ interface StudioPreset {
 }
 
 function getDataBase(): string {
-  const host = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
-  const port = typeof window !== 'undefined' ? window.location.port : '';
-  if ((host === '127.0.0.1' || host === 'localhost') && (port === '5173' || port === '4173')) {
-    return `${window.location.protocol}//${host}:8788`;
-  }
-  return '';
+  return getDemoOrigin();
 }
 
 function fmtBytes(b: number): string {

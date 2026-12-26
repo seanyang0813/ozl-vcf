@@ -6,16 +6,12 @@ import { TelemetryBar, formatBytes, formatMs } from '../components/TelemetryBar'
 import { DensityCanvas } from '../components/DensityCanvas';
 import { GenotypeDrawer, type SelectedVariantInfo } from '../components/GenotypeDrawer';
 import { DevDrawer } from '../components/DevDrawer';
+import { getDemoOrigin } from '../lib/demoOrigin';
 
 type PresetId = 'brca1' | 'rare5mb' | 'rs1799950' | 'gt50kb';
 
 function getDataBaseUrl(): string {
-  const params = new URLSearchParams(window.location.search);
-  const override = params.get('dataUrl');
-  if (override) return override.replace(/\/$/, '');
-  const envUrl = import.meta.env.VITE_DATA_BASE_URL as string | undefined;
-  if (envUrl) return envUrl.replace(/\/$/, '');
-  return `${window.location.origin}/data`;
+  return `${getDemoOrigin() || window.location.origin}/data`;
 }
 
 const MAX_RENDER_ROWS = 200;

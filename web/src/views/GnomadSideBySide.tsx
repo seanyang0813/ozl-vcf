@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { OzlVcfReader, type QueryTelemetry, type StreamName, type VariantColumnarBatch } from '@ozl/vcf';
+import { getDemoOrigin } from '../lib/demoOrigin';
 
 type PresetId = 'app_gnomad4' | 'sod1_gnomad4' | 'region_1mb' | 'brca1_1kg' | 'apoe_1kg';
 
@@ -92,12 +93,7 @@ const PRESETS: SideBySidePreset[] = [
 ];
 
 function getDataBase(): string {
-  const host = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
-  const port = typeof window !== 'undefined' ? window.location.port : '';
-  if ((host === '127.0.0.1' || host === 'localhost') && (port === '5173' || port === '4173')) {
-    return `${window.location.protocol}//${host}:8788`;
-  }
-  return '';
+  return getDemoOrigin();
 }
 
 function fmtBytes(b: number): string {
@@ -513,7 +509,7 @@ export function GnomadSideBySide({ onNavigate }: Props) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontWeight: 800, fontSize: 14, color: '#0f172a' }}>
-                  ozl-vcf (Zero Backend · Direct HTTP Range)
+                  vcfdrop (Zero Backend · Direct HTTP Range)
                 </span>
                 <span
                   style={{
@@ -521,12 +517,14 @@ export function GnomadSideBySide({ onNavigate }: Props) {
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: 99,
-                    background: '#dcfce7',
-                    color: '#166534',
+                    background: ozlError ? '#fee2e2' : '#dcfce7',
+                    color: ozlError ? '#991b1b' : '#166534',
                   }}
                 >
                   {ozlLoading
-                    ? 'Streaming WASM…'
+                    ? 'Streaming Zstd…'
+                    : ozlError
+                    ? 'Error'
                     : telemetry
                     ? `${ozlWallMs.toFixed(0)} ms · ${fmtBytes(telemetry.bytesTransferred)} · ${telemetry.httpRequests} reqs`
                     : 'Ready'}
@@ -578,7 +576,9 @@ export function GnomadSideBySide({ onNavigate }: Props) {
               Variants: <strong>{batch ? batch.count.toLocaleString() : '…'}</strong>
             </span>
             <span style={{ marginLeft: 'auto', color: '#93c5fd' }}>
-              {reader?.header.num_samples === 0 ? 'OZLVCF03 · Hot INFO' : 'OZLVCF02 · 2,504s GT'}
+              {reader
+                ? `OZLVCF0${reader.version} · ${reader.header.num_samples === 0 ? 'Zstd Hot INFO' : `${reader.header.num_samples.toLocaleString()}s GT`}`
+                : 'OZLVCF04 · Zstd'}
             </span>
           </div>
 

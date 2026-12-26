@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { OzlVcfReader, type QueryTelemetry, type StreamName, type VariantColumnarBatch } from '@ozl/vcf';
+import { getDemoOrigin } from '../lib/demoOrigin';
 import {
   AlleleFrequencySpectrum,
   GeneExonTrack,
@@ -32,15 +33,31 @@ interface OpenHashParams {
   hfToken?: string;
 }
 
+function expandHfShorthand(hfRaw: string): string | undefined {
+  const m = hfRaw.trim().match(/^([^/]+\/[^/@]+)(?:@([^/]+))?\/(.+)$/);
+  if (!m) return undefined;
+  return `https://huggingface.co/datasets/${m[1]}/resolve/${m[2] || 'main'}/${m[3]}`;
+}
+
 function parseOpenHashParams(): OpenHashParams {
   if (typeof window === 'undefined') return {};
   const hash = window.location.hash;
   const qIdx = hash.indexOf('?');
   if (qIdx === -1) return {};
   const sp = new URLSearchParams(hash.slice(qIdx + 1));
-  const url = sp.get('url')?.trim() || undefined;
-  const rawStart = sp.get('start');
-  const rawEnd = sp.get('end');
+  const hfRaw = sp.get('hf')?.trim();
+  const url = sp.get('url')?.trim() || (hfRaw ? expandHfShorthand(hfRaw) : undefined);
+
+  let rawStart = sp.get('start');
+  let rawEnd = sp.get('end');
+  const locus = sp.get('locus')?.trim();
+  if ((!rawStart || !rawEnd) && locus) {
+    const lm = locus.match(/(?:[^:]+:)?([\d,]+)-([\d,]+)/);
+    if (lm) {
+      if (!rawStart) rawStart = lm[1].replace(/,/g, '');
+      if (!rawEnd) rawEnd = lm[2].replace(/,/g, '');
+    }
+  }
   const start = rawStart ? parseInt(rawStart, 10) : undefined;
   const end = rawEnd ? parseInt(rawEnd, 10) : undefined;
   const paletteRaw = sp.get('palette');
@@ -72,12 +89,7 @@ interface BuiltinPack {
 }
 
 function getDataBase(): string {
-  const host = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
-  const port = typeof window !== 'undefined' ? window.location.port : '';
-  if ((host === '127.0.0.1' || host === 'localhost') && (port === '5173' || port === '4173')) {
-    return `${window.location.protocol}//${host}:8788`;
-  }
-  return '';
+  return getDemoOrigin();
 }
 
 function fmtBytes(b: number): string {
@@ -106,7 +118,7 @@ export function CustomOzlViewer() {
       {
         id: 'clinvar_chr17',
         label: 'ClinVar GRCh37 chr17',
-        badge: 'OZLVCF03 · Sites-Only Hot INFO',
+        badge: 'OZLVCF04 · Zstd Hot INFO',
         description: '279k clinical variants · 8 Hot INFO streams (CLNSIG, CLNDN, GENEINFO, MC…)',
         url: `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl`,
         defaultStart: 41196312,
@@ -116,7 +128,7 @@ export function CustomOzlViewer() {
       {
         id: 'gnomad_chr21',
         label: 'gnomAD v4.1 Exomes chr21',
-        badge: 'OZLVCF03 · Sites-Only Hot INFO',
+        badge: 'OZLVCF04 · Zstd Hot INFO',
         description: 'APP / SOD1 clinical locus · 11 Hot INFO streams incl. VEP & ancestry AFs (skips 97% cold QC)',
         url: `${dataBase}/data/corpus/gnomad_v41_chr21_demo.vcf.ozl`,
         defaultStart: 25880000,
@@ -126,7 +138,7 @@ export function CustomOzlViewer() {
       {
         id: '1kgp3_chr17',
         label: '1000 Genomes chr17 (2,504s)',
-        badge: 'OZLVCF02 · Multi-Sample GT Skip',
+        badge: 'OZLVCF04 · Multi-Sample GT Skip',
         description: '2.33M variants × 2,504 samples · skips 99% FORMAT/GT on pan, lazy-loads GT on click',
         url: `${dataBase}/data/corpus/1kgp3_chr17.vcf.ozl`,
         defaultStart: 41196312,

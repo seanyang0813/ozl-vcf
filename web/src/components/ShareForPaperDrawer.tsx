@@ -54,6 +54,7 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
   const [doi, setDoi] = useState<string>('');
   const [titleInput, setTitleInput] = useState<string>(figureTitle);
   const [captionInput, setCaptionInput] = useState<string>(figureCaption);
+  const [includeMetaInUrl, setIncludeMetaInUrl] = useState<boolean>(false);
   const [tab, setTab] = useState<'link' | 'manuscript' | 'embed' | 'views'>('link');
   const [copied, setCopied] = useState<boolean>(false);
 
@@ -80,25 +81,49 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
     };
   }, [sourceUrl]);
 
-  const isLocal = sourceUrl.startsWith('local://') || !sourceUrl.startsWith('http');
+  const isLocal =
+    sourceUrl.startsWith('local://') ||
+    !sourceUrl.startsWith('http') ||
+    sourceUrl.includes('.run.app/data/');
 
   const permanentLink = useMemo(() => {
-    const targetUrl = isLocal
-      ? 'https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<40-char-commit-sha>/cohort.zvcf'
-      : pinnedUrl;
-    const sp = new URLSearchParams();
-    sp.set('url', targetUrl);
-    sp.set('start', String(start));
-    sp.set('end', String(end));
-    if (passOnly) sp.set('pass', '1');
-    if (afBucket && afBucket !== 'all') sp.set('af', afBucket);
-    if (category && category !== 'all') sp.set('cat', category);
-    if (palette === 'okabe-ito') sp.set('palette', 'okabe-ito');
-    if (highlightPos) sp.set('pos', String(highlightPos));
-    if (titleInput.trim()) sp.set('title', titleInput.trim());
-    if (captionInput.trim()) sp.set('caption', captionInput.trim());
-    return `${PERMANENT_VIEWER_BASE}#/open?${sp.toString()}`;
-  }, [isLocal, pinnedUrl, start, end, passOnly, afBucket, category, palette, highlightPos, titleInput, captionInput]);
+    const parts: string[] = [];
+    if (isLocal) {
+      parts.push('hf=org/dataset@COMMIT_SHA/cohort.zvcf');
+    } else {
+      const hfMatch = pinnedUrl.match(/^https:\/\/huggingface\.co\/datasets\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/);
+      if (hfMatch) {
+        parts.push(`hf=${hfMatch[1]}@${hfMatch[2]}/${hfMatch[3]}`);
+      } else {
+        parts.push(`url=${pinnedUrl.replace(/ /g, '%20')}`);
+      }
+    }
+    parts.push(`locus=${contig}:${start}-${end}`);
+    if (passOnly) parts.push('pass=1');
+    if (afBucket && afBucket !== 'all') parts.push(`af=${encodeURIComponent(afBucket)}`);
+    if (category && category !== 'all') parts.push(`cat=${encodeURIComponent(category)}`);
+    if (palette === 'okabe-ito') parts.push('palette=okabe-ito');
+    if (includeMetaInUrl) {
+      if (highlightPos) parts.push(`pos=${highlightPos}`);
+      if (titleInput.trim()) parts.push(`title=${encodeURIComponent(titleInput.trim())}`);
+      if (captionInput.trim()) parts.push(`caption=${encodeURIComponent(captionInput.trim())}`);
+    }
+    return `${PERMANENT_VIEWER_BASE}#/open?${parts.join('&')}`;
+  }, [
+    isLocal,
+    pinnedUrl,
+    contig,
+    start,
+    end,
+    passOnly,
+    afBucket,
+    category,
+    palette,
+    includeMetaInUrl,
+    highlightPos,
+    titleInput,
+    captionInput,
+  ]);
 
   const manuscriptText = useMemo(() => {
     const doiPart = doi.trim()
@@ -217,7 +242,7 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
         }}
       >
         <span>
-          Format: <strong>OZLVCF0{containerVersion ?? 3}</strong>
+          Format: <strong>OZLVCF0{containerVersion ?? 4}</strong>
         </span>
         <span>
           Locus: <code>{contig}:{start.toLocaleString()}-{end.toLocaleString()}</code>
@@ -243,7 +268,7 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
       </div>
 
       {/* Editable Figure Title / Caption / DOI */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 10 }}>
         <label style={{ fontSize: 12, color: '#334155' }}>
           Figure Title
           <input
@@ -273,6 +298,17 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
             placeholder="10.57967/hf/..."
             style={{ display: 'block', width: '100%', marginTop: 3, padding: '6px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12.5, fontFamily: 'monospace', boxSizing: 'border-box' }}
           />
+        </label>
+      </div>
+
+      <div style={{ marginBottom: 10 }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#475569', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={includeMetaInUrl}
+            onChange={(e) => setIncludeMetaInUrl(e.target.checked)}
+          />
+          <span>Include title, caption &amp; highlighted position in URL (unchecked keeps manuscript link short)</span>
         </label>
       </div>
 

@@ -27,9 +27,10 @@ function parseHash(): AppView {
     return { section: 'benchmarks', sub: 'xray' };
   }
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!raw || raw.toLowerCase() === 'compare') return { section: 'sidebyside' };
+  if (!raw) return { section: 'studio' };
 
   const lower = raw.toLowerCase();
+  if (lower === 'compare') return { section: 'sidebyside' };
   if (lower === 'studio' || lower.startsWith('studio?')) return { section: 'studio' };
   if (lower === 'demo') return { section: 'demo' };
   if (lower === 'explorer') return { section: 'explorer', route: { kind: 'home' } };
@@ -61,7 +62,7 @@ function parseHash(): AppView {
     const vid = decodeURIComponent(raw.slice(8)).trim();
     if (vid) return { section: 'explorer', route: { kind: 'variant', variantId: vid } };
   }
-  return { section: 'sidebyside' };
+  return { section: 'studio' };
 }
 
 export function App() {
@@ -201,23 +202,33 @@ export function App() {
         <nav className="gn-nav-links">
           <a
             href="#/"
-            className={`gn-nav-link ${isSideBySide ? 'active' : ''}`}
+            className={`gn-nav-link ${isStudio ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
               navigate('#/');
             }}
           >
-            vs gnomAD Live
+            Visual Studio
           </a>
           <a
-            href="#/studio"
-            className={`gn-nav-link ${isStudio ? 'active' : ''}`}
+            href="#/open"
+            className={`gn-nav-link ${isOpen ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
-              navigate('#/studio');
+              navigate('#/open');
             }}
           >
-            Visual Studio
+            Open URL / File
+          </a>
+          <a
+            href="#/compare"
+            className={`gn-nav-link ${isSideBySide ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#/compare');
+            }}
+          >
+            vs gnomAD Live
           </a>
           <a
             href="#/demo"
@@ -238,16 +249,6 @@ export function App() {
             }}
           >
             Explorer
-          </a>
-          <a
-            href="#/open"
-            className={`gn-nav-link ${isOpen ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('#/open');
-            }}
-          >
-            Open URL / File
           </a>
           <a
             href="#/benchmarks"

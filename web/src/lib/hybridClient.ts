@@ -1,3 +1,5 @@
+import { getDemoOrigin } from './demoOrigin';
+
 export interface ClinicalGene {
   symbol: string;
   ensemblId?: string;
@@ -216,22 +218,12 @@ export function getHybridBaseUrl(): string {
   const envUrl = import.meta.env.VITE_HYBRID_URL as string | undefined;
   if (envUrl === 'same-origin') return '';
   if (envUrl) return envUrl.replace(/\/$/, '');
-  const host = window.location.hostname;
-  if (host !== 'localhost' && host !== '127.0.0.1') {
-    return '';
-  }
-  // If served on the unified port (e.g. 8085), use same-origin
-  if (window.location.port === '8085' || window.location.port === '8080') {
-    return '';
-  }
-  return `${window.location.protocol}//${host}:8788`;
+  return getDemoOrigin();
 }
 
 export function getCorpusBaseUrl(): string {
-  const params = new URLSearchParams(window.location.search);
-  const override = params.get('dataUrl');
-  if (override) return `${override.replace(/\/$/, '')}/corpus`;
-  return `${window.location.origin}/data/corpus`;
+  const origin = getDemoOrigin() || window.location.origin;
+  return `${origin}/data/corpus`;
 }
 
 async function timedJson<T>(url: string, init?: RequestInit): Promise<{ data: T; wallMs: number; clientBytes: number }> {
