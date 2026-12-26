@@ -1,7 +1,15 @@
 {
   "name": "@ozl/vcf",
-  "version": "0.1.0",
+  "version": "0.3.0",
+  "license": "MIT",
   "description": "Zero-backend seekable OpenZL VCF HTTP Range reader with WASM decompressor and rsID Bloom search",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seanyang0813/ozl-vcf.git",
+    "directory": "packages/ozl-vcf"
+  },
+  "homepage": "https://github.com/seanyang0813/ozl-vcf",
+  "keywords": ["vcf", "genomics", "bioinformatics", "openzl", "wasm", "http-range", "gnomad", "clinvar"],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  OPENZL_COMMIT: e0870b4e6804c26f38e442b3a526d2d9c3498669
+
+jobs:
+  build-ts-and-web:
+    name: Build @ozl/vcf, @ozl/vcf-widgets & Web App
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build @ozl/vcf
+        working-directory: packages/ozl-vcf
+        run: |
+          npm ci || npm install --no-audit --no-fund
+          npm run build
+
+      - name: Build @ozl/vcf-widgets
+        working-directory: packages/ozl-vcf-widgets
+        run: |
+          npm ci || npm install --no-audit --no-fund
+          npm run build
+
+      - name: Build Web App
+        working-directory: web
+        run: |
+          npm ci || npm install --no-audit --no-fund
+          npm run build
+
+  build-packer-cli:
+    name: Build C++17 ozl-vcf CLI (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build zlib1g-dev
+
+      - name: Checkout pinned OpenZL
+        run: |
+          mkdir -p third_party
+          git clone --filter=blob:none https://github.com/facebook/openzl.git third_party/openzl
+          git -C third_party/openzl checkout "${OPENZL_COMMIT}"
+
+      - name: Build OpenZL static libraries
+        run: |
+          cmake -S third_party/openzl -B packer/build-openzl -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOPENZL_BUILD_ALL=OFF \
+            -DOPENZL_BUILD_CPP=ON \
+            -DOPENZL_BUILD_TOOLS=ON \
+            -DOPENZL_BUILD_TESTS=OFF \
+            -DOPENZL_BUILD_BENCHMARKS=OFF \
+            -DOPENZL_BUILD_CLI=OFF \
+            -DOPENZL_BUILD_EXAMPLES=OFF \
+            -DOPENZL_BUILD_SHARED_LIBS=OFF
+          cmake --build packer/build-openzl -j "$(nproc)"
+
+      - name: Build ozl-vcf CLI
+        run: |
+          cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build packer/build -j "$(nproc)"
+          ./packer/build/ozl-vcf --help || true

@@ -1,0 +1,100 @@
+name: Release Prebuilt CLI Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g. v0.3.0)"
+        required: true
+        default: "v0.3.0"
+
+permissions:
+  contents: write
+
+env:
+  OPENZL_COMMIT: e0870b4e6804c26f38e442b3a526d2d9c3498669
+
+jobs:
+  build-cli:
+    name: Build ozl-vcf (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x86_64
+          - os: macos-14
+            target: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build zlib1g-dev
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja
+
+      - name: Checkout pinned OpenZL
+        run: |
+          mkdir -p third_party
+          git clone --filter=blob:none https://github.com/facebook/openzl.git third_party/openzl
+          git -C third_party/openzl checkout "${OPENZL_COMMIT}"
+
+      - name: Build OpenZL static libraries
+        run: |
+          cmake -S third_party/openzl -B packer/build-openzl -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOPENZL_BUILD_ALL=OFF \
+            -DOPENZL_BUILD_CPP=ON \
+            -DOPENZL_BUILD_TOOLS=ON \
+            -DOPENZL_BUILD_TESTS=OFF \
+            -DOPENZL_BUILD_BENCHMARKS=OFF \
+            -DOPENZL_BUILD_CLI=OFF \
+            -DOPENZL_BUILD_EXAMPLES=OFF \
+            -DOPENZL_BUILD_SHARED_LIBS=OFF
+          cmake --build packer/build-openzl -j 4
+
+      - name: Build ozl-vcf binary
+        run: |
+          cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build packer/build -j 4
+          strip packer/build/ozl-vcf || true
+
+      - name: Package tarball & checksum
+        run: |
+          mkdir -p dist-release
+          cp packer/build/ozl-vcf LICENSE README.md dist-release/
+          tar -czf "ozl-vcf-${{ matrix.target }}.tar.gz" -C dist-release ozl-vcf LICENSE README.md
+          shasum -a 256 "ozl-vcf-${{ matrix.target }}.tar.gz" > "ozl-vcf-${{ matrix.target }}.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ozl-vcf-${{ matrix.target }}
+          path: |
+            ozl-vcf-${{ matrix.target }}.tar.gz
+            ozl-vcf-${{ matrix.target }}.tar.gz.sha256
+
+  publish-release:
+    needs: build-cli
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release create "${TAG_NAME}" artifacts/* \
+            --title "ozl-vcf ${TAG_NAME}" \
+            --notes "Prebuilt standalone \`ozl-vcf\` C++17 + OpenZL CLI binaries for Linux x86_64 and macOS arm64. Install with: \`curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh\`" \
+            --latest || gh release upload "${TAG_NAME}" artifacts/* --clobber

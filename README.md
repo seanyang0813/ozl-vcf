@@ -1,15 +1,25 @@
 # ozl-vcf (v0.3 + `@ozl/vcf-widgets`)
 
-Seekable **OpenZL** VCF container (`.vcf.ozl`), **WASM + TypeScript** HTTP Range / local `Blob` reader (`@ozl/vcf`), **zero-dependency interactive visual widget library** (`@ozl/vcf-widgets`), and **Visual Studio + gnomAD Side-by-Side + self-serve `Open .vcf.ozl` Viewer** running live over static HTTP Range + CORS object storage.
+**MIT Licensed · Zero-Backend Seekable OpenZL VCF Format (`.vcf.ozl`) · WASM Range Reader (`@ozl/vcf`) · Interactive Visual Widget Library (`@ozl/vcf-widgets`)**
+
+Publish multi-gigabyte cohort or reference VCFs (gnomAD, ClinVar, 1000 Genomes) as a **single static file** on Cloudflare R2, Hugging Face Datasets, Zenodo, S3, or local disk—no Postgres, no Elasticsearch, no Hail cluster, zero vendor lock-in.
 
 - **Live Public Demo (Cloud Run):** https://ozl-vcf-demo-1062625120557.us-west1.run.app
   - **`#/`** — Side-by-side live comparison against `gnomad.broadinstitute.org`
   - **`#/studio`** — **Visual Studio** powered by `@ozl/vcf-widgets` (interactive lollipop + drag-to-zoom brush, clickable AF spectrum & VEP/ClinVar cross-filters, gnomAD ancestry bars, and 2,504-sample HTML5 Canvas haplotype grid)
-  - **`#/open?url=...&start=...&end=...`** — Zero-backend shareable URL viewer (supports Hugging Face Datasets, Zenodo, Cloudflare R2, or local drag-and-drop via `Blob.slice()`)
+  - **`#/open?url=...&start=...&end=...`** — Zero-backend shareable URL viewer (Hugging Face Datasets, Zenodo, Cloudflare R2, or offline local drag-and-drop via `Blob.slice()`)
+  - **`#/cost`** — **Interactive Monthly Hosting Cost Calculator** (Cloudflare R2 vs S3+CloudFront vs `bgzip+tabix` vs managed DBs)
+- **1-Command Prebuilt CLI Install (Linux x86_64 / macOS arm64):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh
+  ```
+- **Open Binary Specification (`OZLVCF01`–`03`, MIT):** [docs/SPEC.md](./docs/SPEC.md)
+- **Self-Hosting Guide (Hugging Face, R2, S3, Offline Clinical, Weekly ClinVar Basemap):** [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md)
 - **Zero-Build Web Components Embed Example:** [examples/embed-widgets/index.html](./examples/embed-widgets/index.html) (`<ozl-lollipop>`, `<ozl-af-spectrum>`, `<ozl-consequence-bar>`, `<ozl-ancestry-bars>`, `<ozl-genotype-strip>`)
 - **v0.3 4-Way Format Benchmark (`bgzip+tabix` vs `BCF+CSI` vs `VCF Zarr` vs `ozl-vcf`):** [benchmark/REPORT_V03.md](./benchmark/REPORT_V03.md) ([benchmark/v03_results.json](./benchmark/v03_results.json))
 - **v0.2 5-Chromosome & Network-Latency Report:** [benchmark/REPORT.md](./benchmark/REPORT.md) ([benchmark/results.json](./benchmark/results.json))
 - **Next-Gen Engineering Roadmap (`OZLVCF04`, PBWT, Wasm32, 3D Mol*, `ozl-h5ad` / `ozl-eval`):** [docs/NEXT_GEN_IDEAS.md](./docs/NEXT_GEN_IDEAS.md)
+- **License:** [MIT](./LICENSE) (OpenZL is BSD-3-Clause)
 
 ---
 

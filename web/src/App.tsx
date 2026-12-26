@@ -36,7 +36,7 @@ function parseHash(): AppView {
   if (lower === 'open' || lower.startsWith('open?')) return { section: 'open' };
   if (lower === 'benchmarks' || lower === 'race') return { section: 'benchmarks', sub: 'race' };
   if (lower === 'xray') return { section: 'benchmarks', sub: 'xray' };
-  if (lower === 'deploy') return { section: 'benchmarks', sub: 'deploy' };
+  if (lower === 'deploy' || lower === 'cost') return { section: 'benchmarks', sub: 'deploy' };
 
   if (lower.startsWith('gene/')) {
     const sym = decodeURIComponent(raw.slice(5)).trim();

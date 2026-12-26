@@ -46,10 +46,18 @@ target_include_directories(ozl-vcf PRIVATE
 
 target_compile_options(ozl-vcf PRIVATE -O3 -Wall -Wextra)
 
-target_link_libraries(ozl-vcf PRIVATE
-    "-Wl,--start-group"
-    ${OPENZL_LIBS}
-    "-Wl,--end-group"
-    ZLIB::ZLIB
-    Threads::Threads
-)
+if(APPLE)
+    target_link_libraries(ozl-vcf PRIVATE
+        ${OPENZL_LIBS}
+        ZLIB::ZLIB
+        Threads::Threads
+    )
+else()
+    target_link_libraries(ozl-vcf PRIVATE
+        "-Wl,--start-group"
+        ${OPENZL_LIBS}
+        "-Wl,--end-group"
+        ZLIB::ZLIB
+        Threads::Threads
+    )
+endif()

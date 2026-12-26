@@ -1,7 +1,15 @@
 {
   "name": "@ozl/vcf-widgets",
-  "version": "0.1.0",
+  "version": "0.3.0",
+  "license": "MIT",
   "description": "Zero-dependency interactive genomics visualization widgets (SVG/Canvas + Web Components + React) for @ozl/vcf",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seanyang0813/ozl-vcf.git",
+    "directory": "packages/ozl-vcf-widgets"
+  },
+  "homepage": "https://github.com/seanyang0813/ozl-vcf",
+  "keywords": ["vcf", "genomics", "visualization", "web-components", "react", "lollipop", "openzl"],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

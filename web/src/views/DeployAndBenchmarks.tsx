@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatMs } from '../components/TelemetryBar';
+import { CostCalculator } from '../components/CostCalculator';
 
 interface BenchResults {
   corpus: Array<{
@@ -62,7 +63,7 @@ curl "http://localhost:8789/api/genotypes?chr=19&pos=45411941"  # 15 ms, exact 2
 
 export function DeployAndBenchmarks() {
   const [bench, setBench] = useState<BenchResults | null>(null);
-  const [codeTab, setCodeTab] = useState<CodeTab>('hybrid');
+  const [codeTab, setCodeTab] = useState<CodeTab>('static');
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}bench/results.json`)
@@ -77,13 +78,16 @@ export function DeployAndBenchmarks() {
     <div className="showcase-page">
       <div className="hero-banner">
         <div>
-          <div className="eyebrow">3-CONFIGURATION DEPLOYMENT STRATEGY • COMPRESSED `.vcf.ozl` REMAINS SOLE SUBSTRATE</div>
-          <h2>Static, Hybrid, or Server — Never Decompress Into a Conventional Genomics DB</h2>
+          <div className="eyebrow">OPEN MIT FORMAT • ZERO-BACKEND STATIC FIRST • OPTIONAL HYBRID / SERVER</div>
+          <h2>Self-Host Like PMTiles — Keep `.vcf.ozl` as Your Single Static Asset</h2>
           <p className="hero-sub">
-            Keep <code>.vcf.ozl</code> as the single source of truth across all three tiers. Add a lightweight edge query planner only when you need cross-chromosome gene/rsID search, multi-user hot-block caching, or cohort auth.
+            Start with <strong>Static or Local mode</strong> (Hugging Face, Zenodo, Cloudflare R2, or offline drag-and-drop). Only add the optional stateless Hybrid worker later if you need private auth, REST APIs, or shared edge caching.
           </p>
         </div>
       </div>
+
+      {/* Interactive Monthly Hosting Cost Calculator */}
+      <CostCalculator />
 
       {/* 3-Config Architecture Matrix */}
       <div className="deploy-matrix">
