@@ -59,5 +59,9 @@ export type {
   PaletteMode,
   PublicationSvgOptions,
 } from './paper-tools.js';
-export { parseLocalVcfFile } from './local-vcf.js';
+export {
+  detectAssemblyFromHeader,
+  parseLocalVcfFile,
+  parseVcfLineToVisualVariant,
+} from './local-vcf.js';
 export type { DetectedAssembly, LocalVcfParseResult } from './local-vcf.js';

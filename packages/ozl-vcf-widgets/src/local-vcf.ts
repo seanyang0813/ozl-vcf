@@ -1,3 +1,4 @@
+import { openVcfByteStream } from '@ozl/vcf';
 import { CATEGORY_META, classifyVariant, type VisualVariant } from './types.js';
 
 export type DetectedAssembly = 'GRCh38' | 'GRCh37' | 'unknown';
@@ -34,7 +35,7 @@ const KNOWN_CONTIG_LENGTHS: Array<{ len: number; assembly: DetectedAssembly; lab
   { len: 51304566, assembly: 'GRCh37', label: 'chr22 GRCh37' },
 ];
 
-function detectAssemblyFromHeader(headerLines: string[]): { assembly: DetectedAssembly; reason: string } {
+export function detectAssemblyFromHeader(headerLines: string[]): { assembly: DetectedAssembly; reason: string } {
   for (const line of headerLines) {
     if (line.startsWith('##contig=')) {
       const m = /length=(\d+)/.exec(line);
@@ -85,37 +86,124 @@ function extractVepSummary(raw?: string): string | undefined {
 }
 
 /**
- * Parses a local .vcf or .vcf.gz File/Blob directly inside the browser (or Node 24)
- * using native DecompressionStream('gzip') with zero upload and zero CLI required.
+ * Parses a single VCF data line into a VisualVariant (plus optional per-sample GT array).
+ * Shared by both unindexed local `.vcf.gz` streaming and indexed `.vcf.gz` + `.tbi` local seeking.
+ */
+export function parseVcfLineToVisualVariant(
+  line: string,
+  index: number,
+  sampleNames: string[],
+  captureGenotypes = false
+): { variant: VisualVariant; gtRow?: string[]; isIndel: boolean; isMultiallelic: boolean } | null {
+  const cols = line.split('\t');
+  if (cols.length < 8) return null;
+  const contig = cols[0];
+  const pos = parseInt(cols[1], 10);
+  if (!Number.isFinite(pos)) return null;
+
+  const ref = cols[3];
+  const alt = cols[4];
+  const filter = cols[6] || '.';
+  const info = parseInfoMap(cols[7]);
+
+  const isMultiallelic = alt.includes(',');
+  const firstAlt = alt.split(',')[0];
+  const isIndel = ref.length !== firstAlt.length || ref.length > 1 || firstAlt.length > 1;
+
+  let af = parseFirstNum(info.AF) ?? parseFirstNum(info.AF_grpmax) ?? parseFirstNum(info.AF_TGP);
+  const ac = parseFirstNum(info.AC);
+  const an = parseFirstNum(info.AN);
+
+  let gtRow: string[] | undefined;
+  if (sampleNames.length > 0 && cols.length > 9) {
+    const formatParts = (cols[8] || 'GT').split(':');
+    const gtIdx = Math.max(0, formatParts.indexOf('GT'));
+    let altAlleles = 0;
+    let totalAlleles = 0;
+    if (captureGenotypes && sampleNames.length <= 4000) {
+      gtRow = new Array<string>(sampleNames.length);
+    }
+    for (let s = 0; s < sampleNames.length; s++) {
+      const cell = cols[9 + s] ?? './.';
+      const gt = gtIdx === 0 ? cell.split(':')[0] : cell.split(':')[gtIdx] ?? './.';
+      if (gtRow) gtRow[s] = gt;
+      if (af === undefined) {
+        for (const a of gt.split(/[|/]/)) {
+          if (a === '.' || a === '') continue;
+          totalAlleles++;
+          if (a !== '0') altAlleles++;
+        }
+      }
+    }
+    if (af === undefined && totalAlleles > 0) {
+      af = altAlleles / totalAlleles;
+    }
+  }
+
+  if (af === undefined && ac !== undefined && an !== undefined && an > 0) {
+    af = ac / an;
+  }
+
+  const clnsig = info.CLNSIG;
+  const vepSummary = extractVepSummary(info.vep ?? info.CSQ ?? info.ANN);
+  const category = classifyVariant(clnsig, vepSummary);
+  const meta = CATEGORY_META[category];
+
+  const afAfr = parseFirstNum(info.AF_afr ?? info.AFR_AF);
+  const afAmr = parseFirstNum(info.AF_amr ?? info.AMR_AF);
+  const afEas = parseFirstNum(info.AF_eas ?? info.EAS_AF);
+  const afNfe = parseFirstNum(info.AF_nfe ?? info.EUR_AF);
+  const afSas = parseFirstNum(info.AF_sas ?? info.SAS_AF);
+  const hasAnc = afAfr !== undefined || afAmr !== undefined || afEas !== undefined || afNfe !== undefined || afSas !== undefined;
+
+  const variant: VisualVariant = {
+    index,
+    contig,
+    pos,
+    ref,
+    alt,
+    filter,
+    af: af ?? 0,
+    ac,
+    an,
+    nhomalt: parseFirstNum(info.nhomalt),
+    grpmax: info.grpmax,
+    vepSummary,
+    clnsig,
+    geneInfo: info.GENEINFO,
+    clndn: info.CLNDN,
+    category,
+    color: meta.color,
+    label: `${contig}:${pos.toLocaleString()} ${ref}>${alt}`,
+  };
+  if (hasAnc) {
+    variant.ancestryAf = { AFR: afAfr, AMR: afAmr, EAS: afEas, NFE: afNfe, SAS: afSas };
+  }
+  return { variant, gtRow, isIndel, isMultiallelic };
+}
+
+/**
+ * Parses a local unindexed .vcf or .vcf.gz File/Blob directly inside the browser (or Node 24)
+ * using BGZF-aware DecompressionStream('gzip') with zero upload and zero CLI required.
  */
 export async function parseLocalVcfFile(
   file: Blob,
   options: { maxVariants?: number; maxFileBytes?: number } = {}
 ): Promise<LocalVcfParseResult> {
   const maxVariants = options.maxVariants ?? 60000;
-  const maxFileBytes = options.maxFileBytes ?? 120 * 1024 * 1024;
+  const maxFileBytes = options.maxFileBytes ?? 150 * 1024 * 1024;
   const fileName = 'name' in file && typeof (file as File).name === 'string' ? (file as File).name : 'local.vcf';
 
   if (file.size > maxFileBytes) {
     throw new Error(
-      `${fileName} is ${(file.size / (1024 * 1024)).toFixed(1)} MB (in-browser raw VCF limit: ${(
+      `${fileName} is ${(file.size / (1024 * 1024)).toFixed(1)} MB (unindexed in-browser limit: ${(
         maxFileBytes /
         (1024 * 1024)
-      ).toFixed(0)} MB). Pack it with 'ozl-vcf pack' for instant zero-upload Blob.slice() streaming at any size.`
+      ).toFixed(0)} MB). Select BOTH ${fileName} + ${fileName}.tbi together for instant 50 GB+ local gene seeking, or pack with 'ozl-vcf pack'.`
     );
   }
 
-  // Detect gzip magic bytes (0x1f 0x8b)
-  const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
-  const isGzip = magic.length >= 2 && magic[0] === 0x1f && magic[1] === 0x8b;
-
-  let stream: ReadableStream<Uint8Array> = file.stream();
-  if (isGzip) {
-    if (typeof DecompressionStream === 'undefined') {
-      throw new Error('This browser does not support DecompressionStream("gzip"). Decompress the .vcf.gz or pack to .vcf.ozl.');
-    }
-    stream = stream.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
-  }
+  const stream = await openVcfByteStream(file);
 
   const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8');

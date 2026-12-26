@@ -103,6 +103,22 @@ export function decodeStream0Pos(raw: Uint8Array, numVariants: number): Uint32Ar
   return out;
 }
 
+/**
+ * Decodes OZLVCF04 Stream 0 (ZigZag delta-varint ULEB128 genomic positions).
+ */
+export function decodeStream0PosDeltaVarint(raw: Uint8Array, numVariants: number): Uint32Array {
+  const out = new Uint32Array(numVariants);
+  const st = { pos: 0 };
+  let cur = 0;
+  for (let i = 0; i < numVariants; i++) {
+    const zz = readUleb128(raw, st);
+    const delta = zz % 2 === 1 ? -((zz + 1) / 2) : zz / 2;
+    cur += delta;
+    out[i] = cur >>> 0;
+  }
+  return out;
+}
+
 export interface DecodedAlleles {
   alleleCount: Uint8Array;
   ref: string[];
@@ -379,8 +395,8 @@ export function unpackGenotypeRow(
   return out;
 }
 
-const PHASED_CODES = ['0|0', '1|0', '0|1', '1|1'];
-const UNPHASED_CODES = ['0/0', '1/0', '0/1', '1/1'];
+const PHASED_CODES = ['0|0', '0|1', '1|0', '1|1'];
+const UNPHASED_CODES = ['0/0', '0/1', '1/0', '1/1'];
 
 /**
  * Exact VCF 4.3 genotype string reconstruction combining fast 2-bit matrix + sparse Stream 7 exceptions.

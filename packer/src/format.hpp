@@ -11,16 +11,19 @@ namespace ozl_vcf {
 
 inline constexpr char kMagicV2[8] = {'O', 'Z', 'L', 'V', 'C', 'F', '0', '2'};
 inline constexpr char kMagicV3[8] = {'O', 'Z', 'L', 'V', 'C', 'F', '0', '3'};
+inline constexpr char kMagicV4[8] = {'O', 'Z', 'L', 'V', 'C', 'F', '0', '4'};
 inline constexpr uint16_t kFormatVersionV2 = 2;
 inline constexpr uint16_t kFormatVersionV3 = 3;
+inline constexpr uint16_t kFormatVersionV4 = 4;
 inline constexpr uint16_t kFlagBloomCompressed = 1 << 0;
 inline constexpr uint16_t kFlagSectionMajor = 1 << 1;
 inline constexpr uint16_t kFlagHasInfo = 1 << 2;
 inline constexpr uint16_t kFlagHasHotInfo = 1 << 3;
+inline constexpr uint16_t kFlagZstdCodec = 1 << 4;
 
 // Base stream indices (0..7) + optional named Hot INFO streams (8..8+K-1):
-// Section A  (Pan):      0=POS, 1=REF/ALT, 2=QUAL/FILTER, 3=AF
-// Section A2 (Hot INFO): 8..8+K-1 (named typed INFO sub-streams, v0.3)
+// Section A  (Pan):      0=POS (ZigZag delta-varint in v4), 1=REF/ALT, 2=QUAL/FILTER, 3=AF
+// Section A2 (Hot INFO): 8..8+K-1 (named typed INFO sub-streams)
 // Section B  (Search):   4=ID
 // Section C  (Cold INFO):6=INFO (remaining cold/overflow INFO)
 // Section D  (GT):       5=GT_2BIT, 7=GT_EXCEPTIONS+EXTRA_FORMAT (empty when num_samples==0)
@@ -69,6 +72,11 @@ inline void write_uleb128(std::vector<uint8_t>& out, uint64_t v) {
         v >>= 7;
     }
     out.push_back(static_cast<uint8_t>(v));
+}
+
+inline void write_zigzag_varint(std::vector<uint8_t>& out, int64_t d) {
+    uint64_t zz = (static_cast<uint64_t>(d) << 1) ^ static_cast<uint64_t>(d >> 63);
+    write_uleb128(out, zz);
 }
 
 inline size_t chunk_index_entry_bytes(size_t num_streams) {
@@ -136,8 +144,11 @@ struct ContainerHeaderV2 {
         std::ostringstream os;
         os << "{"
            << "\"version\":" << version << ","
-           << "\"layout\":\"section-major\","
-           << "\"num_streams\":" << num_streams << ","
+           << "\"layout\":\"section-major\",";
+        if (version >= 4) {
+            os << "\"codec\":\"zstd\",\"pos_encoding\":\"zigzag_delta_varint\",";
+        }
+        os << "\"num_streams\":" << num_streams << ","
            << "\"contig\":\"" << json_escape(contig) << "\","
            << "\"num_samples\":" << num_samples << ","
            << "\"sample_names\":[";

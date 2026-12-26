@@ -37,6 +37,18 @@ public:
     const std::vector<HotInfoFieldSpec>& configure_hot_info(
             const std::vector<std::string>& requested_keys);
 
+    // Privacy-safe Pile B mode: strip 100% of individual sample names & genotypes
+    // while computing cohort summary AC/AN/AF/nhomalt from the input genotypes.
+    void set_sites_only(bool enabled) {
+        sites_only_ = enabled;
+        if (enabled) {
+            sample_names_.clear();
+            gt_row_bytes_ = 0;
+        }
+    }
+    bool sites_only() const { return sites_only_; }
+    uint32_t input_num_samples() const { return input_num_samples_; }
+
     const std::string& contig() const { return contig_; }
     uint32_t num_samples() const { return static_cast<uint32_t>(sample_names_.size()); }
     uint32_t gt_row_bytes() const { return gt_row_bytes_; }
@@ -64,6 +76,8 @@ private:
     size_t line_len_ = 0;
     std::string contig_;
     std::vector<std::string> sample_names_;
+    uint32_t input_num_samples_ = 0;
+    bool sites_only_ = false;
     std::vector<std::string> filter_vocab_;
     std::unordered_map<std::string, uint32_t> filter_map_;
     std::unordered_map<std::string, std::string> info_type_map_; // INFO ID -> "u32"|"f32"|"flag"|"str"

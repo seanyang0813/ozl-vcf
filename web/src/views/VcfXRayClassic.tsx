@@ -69,13 +69,12 @@ export function VcfXRayClassic() {
     let cancelled = false;
     (async () => {
       try {
-        const wasmUrl = `${import.meta.env.BASE_URL}ozl_dec.wasm`;
         const tabix = new TabixVcfClient(
           `${dataBaseUrl}/chr17.vcf.gz`,
           `${dataBaseUrl}/chr17.vcf.gz.tbi`
         );
         const [ozlReader, gzSize] = await Promise.all([
-          OzlVcfReader.open(`${dataBaseUrl}/chr17.vcf.ozl`, { wasmUrl, cacheMode: 'no-store' }),
+          OzlVcfReader.open(`${dataBaseUrl}/chr17.vcf.ozl`, { cacheMode: 'no-store' }),
           tabix.init(),
         ]);
         if (cancelled) return;

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { OzlVcfReader, type QueryTelemetry, type StreamName } from '@ozl/vcf';
+import {
+  OzlVcfReader,
+  packVcfToOzlInBrowser,
+  type BrowserPackResult,
+  type QueryTelemetry,
+  type StreamName,
+} from '@ozl/vcf';
 import {
   AlleleFrequencySpectrum,
   AncestryComparisonChart,
@@ -32,6 +38,7 @@ import {
   type VisualVariant,
 } from '@ozl/vcf-widgets';
 import { ShareForPaperDrawer } from '../components/ShareForPaperDrawer';
+import { LocalTabixVcfReader } from '../lib/localTabix';
 
 interface StudioPreset {
   id: 'gnomad' | 'clinvar' | '1kgp3';
@@ -145,7 +152,7 @@ export function VisualStudio() {
         id: 'gnomad',
         label: 'gnomAD v4.1 Exomes · APP',
         subtitle: 'chr21 · 18-exon track + Ancestry AF bars + VEP severity',
-        badge: 'OZLVCF03 · Sites-Only',
+        badge: 'OZLVCF04 · Zstd',
         url: `${dataBase}/data/corpus/gnomad_v41_chr21_demo.vcf.ozl`,
         defaultStart: 25880000,
         defaultEnd: 26172000,
@@ -188,7 +195,7 @@ export function VisualStudio() {
         id: 'clinvar',
         label: 'ClinVar GRCh37 · BRCA1',
         subtitle: 'chr17 · 23-exon track + Pathogenic / VUS / Benign triage',
-        badge: 'OZLVCF03 · Clinical',
+        badge: 'OZLVCF04 · Zstd',
         url: `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl`,
         defaultStart: 41196312,
         defaultEnd: 41277500,
@@ -217,7 +224,7 @@ export function VisualStudio() {
         id: '1kgp3',
         label: '1000 Genomes · BRCA1 (2,504s)',
         subtitle: 'chr17 · ClinVar overlay + IGV-sorted 2,504-sample Canvas',
-        badge: 'OZLVCF02 · Multi-Sample',
+        badge: 'OZLVCF04 · Multi-Sample',
         url: `${dataBase}/data/corpus/1kgp3_chr17.vcf.ozl`,
         defaultStart: 41196312,
         defaultEnd: 41277500,
@@ -276,6 +283,14 @@ export function VisualStudio() {
   const [gff3Notice, setGff3Notice] = useState<string | null>(null);
   const [journalWidth, setJournalWidth] = useState<JournalWidthPreset>('180mm');
   const [localVcf, setLocalVcf] = useState<LocalVcfParseResult | null>(null);
+  const [localRawFile, setLocalRawFile] = useState<File | null>(null);
+  const [localTabix, setLocalTabix] = useState<LocalTabixVcfReader | null>(null);
+  const [localTabixContig, setLocalTabixContig] = useState<string>('');
+  const [localTabixGtMap, setLocalTabixGtMap] = useState<Map<number, string[]>>(new Map());
+  const [packSitesOnly, setPackSitesOnly] = useState<boolean>(true);
+  const [packing, setPacking] = useState<boolean>(false);
+  const [packProgress, setPackProgress] = useState<{ variantsPacked: number; chunksPacked: number } | null>(null);
+  const [packResult, setPackResult] = useState<BrowserPackResult | null>(null);
   const [dragOver, setDragOver] = useState<boolean>(false);
 
   // Live Ensembl REST gene track lookup
@@ -350,7 +365,7 @@ export function VisualStudio() {
     try {
       let cReader = clinvarReaderRef.current;
       if (!cReader || cReader.url !== url) {
-        cReader = await OzlVcfReader.open(url, { wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm` });
+        cReader = await OzlVcfReader.open(url);
         clinvarReaderRef.current = cReader;
       }
       const res = await cReader.queryRegion(start, end, ['pos', 'alleles', 'qual', 'af', 'info:CLNSIG', 'info:CLNDN', 'info:GENEINFO']);
@@ -401,12 +416,66 @@ export function VisualStudio() {
     [loadGenotypesFor, loadClinvarOverlay]
   );
 
+  const runLocalTabixQuery = useCallback(
+    async (tabixRdr: LocalTabixVcfReader, contig: string, start: number, end: number, overlayUrl?: string) => {
+      const seq = ++reqSeqRef.current;
+      setLoading(true);
+      setError(null);
+      setColdInfoDetail(null);
+      setGtDetail(null);
+      setOverlaySelected(null);
+      try {
+        const res = await tabixRdr.queryRegion(contig, start, end);
+        if (seq !== reqSeqRef.current) return;
+        setLocalTabixContig(tabixRdr.resolveContig(contig));
+        setLocalTabixGtMap(res.genotypesByIndex);
+        setAllVariants(res.variants);
+        setRegion({ start, end });
+        setTelemetry({
+          bytesTransferred: res.bytesRead,
+          httpRequests: res.sliceOps,
+          fetchMs: 0,
+          decodeMs: res.elapsedMs,
+        });
+        const def = pickDefaultVariant(res.variants, 'local');
+        setSelected(def);
+        if (def && tabixRdr.sampleNames.length > 0) {
+          const gts = res.genotypesByIndex.get(def.index);
+          if (gts) {
+            setGtDetail({
+              pos: def.pos,
+              gtStrings: gts,
+              sampleNames: tabixRdr.sampleNames,
+              telemetry: { bytesTransferred: res.bytesRead, httpRequests: res.sliceOps, fetchMs: 0, decodeMs: res.elapsedMs },
+            });
+          }
+        }
+        if (overlayUrl) {
+          void loadClinvarOverlay(overlayUrl, start, end);
+        }
+      } catch (err) {
+        if (seq === reqSeqRef.current) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (seq === reqSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [loadClinvarOverlay]
+  );
+
   const openPreset = useCallback(
     async (preset: StudioPreset) => {
       setActiveId(preset.id);
       setActiveTitle(preset.label);
       setActiveGene(preset.geneModel);
       setLocalVcf(null);
+      setLocalRawFile(null);
+      setLocalTabix(null);
+      setLocalTabixGtMap(new Map());
+      setPackResult(null);
       setAfBucket('all');
       setCategory('all');
       setPassOnly(false);
@@ -417,9 +486,7 @@ export function VisualStudio() {
       setLoading(true);
       setError(null);
       try {
-        const rdr = await OzlVcfReader.open(preset.url, {
-          wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm`,
-        });
+        const rdr = await OzlVcfReader.open(preset.url);
         const availHot = new Set((rdr.header.hot_info_fields ?? []).map((f) => f.name));
         const usableHot = preset.hotStreams.filter((h) => availHot.has(h));
         setReader(rdr);
@@ -441,10 +508,53 @@ export function VisualStudio() {
     [runRegionQuery]
   );
 
-  const openLocalFile = useCallback(
-    async (file: File) => {
+  const openPackedOzlBlob = useCallback(
+    async (blob: Blob, displayName: string) => {
       setActiveId('local');
-      setActiveTitle(`Local: ${file.name}`);
+      setActiveTitle(`Packed: ${displayName}`);
+      setLocalVcf(null);
+      setLocalRawFile(null);
+      setLocalTabix(null);
+      setLocalTabixGtMap(new Map());
+      setColdInfoDetail(null);
+      setGtDetail(null);
+      setLoading(true);
+      setError(null);
+      try {
+        const rdr = await OzlVcfReader.openFile(blob);
+        const first = rdr.chunks[0];
+        const last = rdr.chunks[rdr.chunks.length - 1];
+        const s = first ? first.startPos : 1;
+        const e = first ? Math.min(first.startPos + 250000, last?.endPos ?? first.endPos) : 250000;
+        const hot = (rdr.header.hot_info_fields ?? []).slice(0, 10).map((f) => f.name);
+        setReader(rdr);
+        setActiveHotStreams(hot);
+        setDefaultSpan({ start: s, end: e });
+        await runRegionQuery(rdr, s, e, hot, 'local');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        setLoading(false);
+      }
+    },
+    [runRegionQuery]
+  );
+
+  const openLocalFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
+
+      // Check for paired .vcf.gz + .tbi (multi-GB instant local Tabix seeking via Blob.slice!)
+      const tbiFile = files.find((f) => f.name.toLowerCase().endsWith('.tbi'));
+      const vcfGzFile = files.find((f) => /\.vcf\.gz$/i.test(f.name) || /\.bgz$/i.test(f.name));
+      const gffFile = files.find((f) => /\.(gff|gff3|gtf)$/i.test(f.name));
+      if (gffFile && files.length === 1) {
+        void handleLoadGff3File(gffFile);
+        return;
+      }
+
+      const primary = vcfGzFile ?? files[0];
+      setActiveId('local');
+      setActiveTitle(`Local: ${primary.name}`);
       setActiveGene(undefined);
       setAfBucket('all');
       setCategory('all');
@@ -455,15 +565,18 @@ export function VisualStudio() {
       setOverlayTelemetry(null);
       setColdInfoDetail(null);
       setGtDetail(null);
+      setPackResult(null);
       setLoading(true);
       setError(null);
-      const lower = file.name.toLowerCase();
+
+      const lower = primary.name.toLowerCase();
       try {
         if (lower.endsWith('.ozl')) {
           setLocalVcf(null);
-          const rdr = await OzlVcfReader.openFile(file, {
-            wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm`,
-          });
+          setLocalRawFile(null);
+          setLocalTabix(null);
+          setLocalTabixGtMap(new Map());
+          const rdr = await OzlVcfReader.openFile(primary);
           const first = rdr.chunks[0];
           const last = rdr.chunks[rdr.chunks.length - 1];
           const s = first ? first.startPos : 1;
@@ -473,13 +586,45 @@ export function VisualStudio() {
           setActiveHotStreams(hot);
           setDefaultSpan({ start: s, end: e });
           await runRegionQuery(rdr, s, e, hot, 'local');
+        } else if (vcfGzFile && tbiFile) {
+          // Multi-GB zero-upload local Tabix seeking via Blob.slice()!
+          const tabixRdr = await LocalTabixVcfReader.open(vcfGzFile, tbiFile);
+          setReader(null);
+          setLocalVcf(null);
+          setLocalRawFile(vcfGzFile);
+          setLocalTabix(tabixRdr);
+          setPackSitesOnly(tabixRdr.sampleNames.length > 0);
+          setActiveHotStreams([]);
+
+          const c0 = tabixRdr.contig;
+          const normC = c0.replace(/^chr/i, '');
+          let start = 1;
+          let end = 500000;
+          if (normC === '17') {
+            start = 41196312;
+            end = 41277500;
+            setActiveGene(CANONICAL_GENES.BRCA1_GRCh37);
+          } else if (normC === '21') {
+            start = 25880000;
+            end = 26172000;
+            setActiveGene(CANONICAL_GENES.APP_GRCh38);
+          } else if (normC === '22') {
+            start = 16000000;
+            end = 16500000;
+          }
+          setDefaultSpan({ start, end });
+          await runLocalTabixQuery(tabixRdr, c0, start, end);
         } else {
-          // Zero-CLI in-browser .vcf / .vcf.gz parser (DecompressionStream, zero upload)
+          // Zero-CLI in-browser unindexed .vcf / .vcf.gz parser (BGZF-aware DecompressionStream, zero upload)
           const t0 = performance.now();
-          const parsed = await parseLocalVcfFile(file, { maxVariants: 80000 });
+          const parsed = await parseLocalVcfFile(primary, { maxVariants: 80000 });
           const parseMs = performance.now() - t0;
           setReader(null);
+          setLocalTabix(null);
+          setLocalTabixGtMap(new Map());
           setLocalVcf(parsed);
+          setLocalRawFile(primary);
+          setPackSitesOnly(parsed.sampleNames.length > 0);
           setActiveHotStreams([]);
           const s = parsed.minPos;
           const e = Math.max(parsed.minPos + 1000, parsed.maxPos);
@@ -519,8 +664,29 @@ export function VisualStudio() {
         setLoading(false);
       }
     },
-    [runRegionQuery]
+    [runRegionQuery, runLocalTabixQuery]
   );
+
+  const handlePackInBrowser = useCallback(async () => {
+    if (!localRawFile || packing) return;
+    setPacking(true);
+    setPackResult(null);
+    setPackProgress({ variantsPacked: 0, chunksPacked: 0 });
+    setError(null);
+    try {
+      const res = await packVcfToOzlInBrowser(localRawFile, {
+        sitesOnly: packSitesOnly,
+        zstdLevel: 6,
+        zstdWasmUrl: `${import.meta.env.BASE_URL}zstd.wasm`,
+        onProgress: (p) => setPackProgress({ variantsPacked: p.variantsPacked, chunksPacked: p.chunksPacked }),
+      });
+      setPackResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPacking(false);
+    }
+  }, [localRawFile, packSitesOnly, packing]);
 
   useEffect(() => {
     void openPreset(presets[0]);
@@ -528,13 +694,17 @@ export function VisualStudio() {
   }, []);
 
   const currentPreset = useMemo(() => presets.find((p) => p.id === activeId), [presets, activeId]);
-  const activeContig = reader?.header.contig ?? localVcf?.contig ?? 'chr1';
-  const activeSampleCount = reader ? reader.header.num_samples : (localVcf?.sampleNames.length ?? 0);
+  const activeContig = reader?.header.contig ?? (localTabix ? localTabixContig || localTabix.contig : localVcf?.contig) ?? 'chr1';
+  const activeSampleCount = reader
+    ? reader.header.num_samples
+    : localTabix
+      ? localTabix.sampleNames.length
+      : (localVcf?.sampleNames.length ?? 0);
   const localClinvarOverlayUrl = useMemo(() => {
-    if (!localVcf) return undefined;
-    const norm = localVcf.contig.replace(/^chr/i, '');
+    if (!localVcf && !localTabix) return undefined;
+    const norm = activeContig.replace(/^chr/i, '');
     return norm === '17' ? `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl` : undefined;
-  }, [localVcf, dataBase]);
+  }, [localVcf, localTabix, activeContig, dataBase]);
   const effectiveClinvarOverlayUrl = currentPreset?.clinvarOverlayUrl ?? localClinvarOverlayUrl;
 
   const filteredVariants = useMemo(
@@ -559,6 +729,14 @@ export function VisualStudio() {
           activeId,
           overlayEnabled ? effectiveClinvarOverlayUrl : undefined
         );
+      } else if (localTabix) {
+        void runLocalTabixQuery(
+          localTabix,
+          localTabixContig || localTabix.contig,
+          s,
+          e,
+          overlayEnabled ? effectiveClinvarOverlayUrl : undefined
+        );
       } else if (localVcf) {
         const sliced = localVcf.variants.filter((v) => v.pos >= s && v.pos <= e);
         setAllVariants(sliced);
@@ -568,7 +746,19 @@ export function VisualStudio() {
         }
       }
     },
-    [reader, localVcf, activeHotStreams, activeId, overlayEnabled, effectiveClinvarOverlayUrl, runRegionQuery, loadClinvarOverlay]
+    [
+      reader,
+      localTabix,
+      localTabixContig,
+      localVcf,
+      activeHotStreams,
+      activeId,
+      overlayEnabled,
+      effectiveClinvarOverlayUrl,
+      runRegionQuery,
+      runLocalTabixQuery,
+      loadClinvarOverlay,
+    ]
   );
 
   const handleSelectExon = useCallback(
@@ -586,6 +776,18 @@ export function VisualStudio() {
       setColdInfoDetail(null);
       if (reader && reader.header.num_samples > 0) {
         void loadGenotypesFor(reader, v);
+      } else if (localTabix && localTabix.sampleNames.length > 0) {
+        const gts = localTabixGtMap.get(v.index);
+        if (gts) {
+          setGtDetail({
+            pos: v.pos,
+            gtStrings: gts,
+            sampleNames: localTabix.sampleNames,
+            telemetry: { bytesTransferred: 0, httpRequests: 0, fetchMs: 0, decodeMs: 0 },
+          });
+        } else {
+          setGtDetail(null);
+        }
       } else if (localVcf && localVcf.sampleNames.length > 0 && localVcf.genotypesByIndex) {
         const gts = localVcf.genotypesByIndex.get(v.index);
         if (gts) {
@@ -602,11 +804,11 @@ export function VisualStudio() {
         setGtDetail(null);
       }
     },
-    [reader, localVcf, loadGenotypesFor]
+    [reader, localTabix, localTabixGtMap, localVcf, loadGenotypesFor]
   );
 
-  function triggerDownload(content: string, mime: string, filename: string) {
-    const blob = new Blob([content], { type: mime });
+  function triggerDownload(content: string | Blob, mime: string, filename: string) {
+    const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -628,8 +830,16 @@ export function VisualStudio() {
     if (filteredVariants.length === 0) return;
     triggerDownload(
       exportVariantsToVcf(filteredVariants, {
-        sourceUrl: reader?.url ?? (localVcf ? `local://${localVcf.fileName}` : undefined),
-        assembly: activeGene?.assembly ?? (localVcf && localVcf.assembly !== 'unknown' ? localVcf.assembly : undefined),
+        sourceUrl:
+          reader?.url ??
+          (localTabix ? `local://${localTabix.fileName}` : localVcf ? `local://${localVcf.fileName}` : undefined),
+        assembly:
+          activeGene?.assembly ??
+          (localTabix && localTabix.assembly !== 'unknown'
+            ? localTabix.assembly
+            : localVcf && localVcf.assembly !== 'unknown'
+              ? localVcf.assembly
+              : undefined),
         contig: activeContig,
       }),
       'text/plain;charset=utf-8;',
@@ -638,7 +848,7 @@ export function VisualStudio() {
   }
 
   function handleExportSvg() {
-    if ((!reader && !localVcf) || filteredVariants.length === 0) return;
+    if ((!reader && !localVcf && !localTabix) || filteredVariants.length === 0) return;
     const svgText = exportPublicationSvg({
       title: activeTitle,
       subtitle:
@@ -656,7 +866,9 @@ export function VisualStudio() {
       journalWidth,
       provenance: reader
         ? `Generated by ozl-vcf (OZLVCF0${reader.version}) · Width: ${journalWidth} · Palette: ${palette} · Editable vector SVG`
-        : `Generated by ozl-vcf (Local ${localVcf?.fileName}, ${localVcf?.assembly}) · Width: ${journalWidth} · Palette: ${palette}`,
+        : localTabix
+          ? `Generated by ozl-vcf (Local Tabix ${localTabix.fileName}, ${localTabix.assembly}) · Width: ${journalWidth} · Palette: ${palette}`
+          : `Generated by ozl-vcf (Local ${localVcf?.fileName}, ${localVcf?.assembly}) · Width: ${journalWidth} · Palette: ${palette}`,
     });
     triggerDownload(
       svgText,
@@ -694,6 +906,16 @@ export function VisualStudio() {
           model.cdsStart !== undefined ? ', CDS+UTR + 55 bp NMD zone' : ''
         }) live from Ensembl REST`
       );
+      // If a multi-GB local Tabix VCF is open, immediately seek via Blob.slice() to this gene!
+      if (localTabix && model.contig && model.exons.length > 0) {
+        const gStart = Math.min(...model.exons.map((ex) => ex[0]));
+        const gEnd = Math.max(...model.exons.map((ex) => ex[1]));
+        const pad = Math.max(2000, Math.round((gEnd - gStart) * 0.05));
+        const s = Math.max(1, gStart - pad);
+        const e = gEnd + pad;
+        setDefaultSpan({ start: s, end: e });
+        await runLocalTabixQuery(localTabix, model.contig, s, e, overlayEnabled ? effectiveClinvarOverlayUrl : undefined);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -729,7 +951,7 @@ export function VisualStudio() {
     setAfBucket(fv.afBucket ?? 'all');
     setCategory(fv.category ?? 'all');
     if (fv.palette) setPalette(fv.palette);
-    if ((reader || localVcf) && (fv.start !== region.start || fv.end !== region.end)) {
+    if ((reader || localVcf || localTabix) && (fv.start !== region.start || fv.end !== region.end)) {
       handleBrushRange(fv.start, fv.end);
     }
   }
@@ -748,10 +970,9 @@ export function VisualStudio() {
       onDrop={(e) => {
         e.preventDefault();
         setDragOver(false);
-        const f = e.dataTransfer.files?.[0];
-        if (f) {
-          if (/\.(gff|gff3|gtf)$/i.test(f.name)) void handleLoadGff3File(f);
-          else void openLocalFile(f);
+        const dropped = Array.from(e.dataTransfer.files ?? []);
+        if (dropped.length > 0) {
+          void openLocalFiles(dropped);
         }
       }}
       style={{
@@ -793,9 +1014,10 @@ export function VisualStudio() {
             </span>
           </div>
           <p style={{ margin: 0, color: '#475569', fontSize: 13.5 }}>
-            Zero-backend interactive figures for papers &amp; cohorts. Drop any local <code>.vcf</code>, <code>.vcf.gz</code>, or{' '}
-            <code>.vcf.ozl</code> (zero upload, no CLI needed), export journal-width Illustrator SVGs &amp; filtered <code>.vcf</code>/CSV,
-            load any Ensembl or <code>.gff3</code> gene track, and pin permanent Hugging Face links.
+            Zero-backend interactive figures for papers &amp; cohorts. Drop any local <code>.vcf</code>, <code>.vcf.gz</code>{' '}
+            (or <code>.vcf.gz</code> + <code>.tbi</code> together for 50 GB+ local gene seeking), or <code>.vcf.ozl</code> —
+            pack seekable Zstd <code>.vcf.ozl</code> directly in-browser with zero CLI, export journal-width Illustrator SVGs,
+            and load any Ensembl or <code>.gff3</code> gene track.
           </p>
         </div>
 
@@ -803,11 +1025,13 @@ export function VisualStudio() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".ozl,.vcf.ozl,.vcf,.vcf.gz,.gz"
+            multiple
+            accept=".ozl,.vcf.ozl,.vcf,.vcf.gz,.gz,.tbi"
             style={{ display: 'none' }}
             onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void openLocalFile(f);
+              const list = Array.from(e.target.files ?? []);
+              if (list.length > 0) void openLocalFiles(list);
+              e.target.value = '';
             }}
           />
           <input
@@ -822,7 +1046,7 @@ export function VisualStudio() {
           />
           <button
             onClick={() => fileInputRef.current?.click()}
-            title="Zero-upload local viewer: supports raw .vcf, .vcf.gz (via browser DecompressionStream), and .vcf.ozl"
+            title="Zero-upload local viewer: select .vcf, .vcf.gz (up to 150 MB), .vcf.gz + .tbi pair (50 GB+ seeking), or .vcf.ozl"
             style={{
               padding: '6px 10px',
               borderRadius: 7,
@@ -834,7 +1058,7 @@ export function VisualStudio() {
               cursor: 'pointer',
             }}
           >
-            Open .vcf / .vcf.gz / .ozl
+            Open .vcf / .vcf.gz (+.tbi) / .ozl
           </button>
           <button
             onClick={() => gff3InputRef.current?.click()}
@@ -1185,8 +1409,8 @@ export function VisualStudio() {
         </div>
       )}
 
-      {/* Zero-CLI Local .vcf / .vcf.gz Summary + Build Mismatch & Indel Warnings */}
-      {localVcf && (
+      {/* Zero-CLI Local .vcf / .vcf.gz / .vcf.gz+.tbi Summary + In-Browser Zstd Packer (Pile B) */}
+      {(localVcf || localTabix) && (
         <div
           style={{
             padding: '10px 14px',
@@ -1197,7 +1421,7 @@ export function VisualStudio() {
             marginBottom: 12,
             display: 'flex',
             flexDirection: 'column',
-            gap: 6,
+            gap: 8,
           }}
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
@@ -1205,34 +1429,210 @@ export function VisualStudio() {
               style={{
                 padding: '2px 8px',
                 borderRadius: 99,
-                background: '#dcfce7',
-                color: '#166534',
+                background: localTabix ? '#dbeafe' : '#dcfce7',
+                color: localTabix ? '#1e40af' : '#166534',
                 fontWeight: 700,
                 fontSize: 11,
               }}
             >
-              Zero-Upload Local VCF
+              {localTabix ? 'Zero-Upload Local Tabix (Blob.slice)' : 'Zero-Upload Local VCF'}
             </span>
-            <span>
-              <strong>{localVcf.fileName}</strong> ({fmtBytes(localVcf.fileSizeBytes)}) · Contig:{' '}
-              <code>{localVcf.contig}</code> · Detected Build:{' '}
-              <strong style={{ color: localVcf.assembly === 'unknown' ? '#b45309' : '#1d4ed8' }}>
-                {localVcf.assembly}
-              </strong>{' '}
-              <span style={{ color: '#64748b' }}>({localVcf.assemblyReason})</span>
-            </span>
-            {localVcf.sampleNames.length > 0 && (
+            {localTabix ? (
+              <span>
+                <strong>{localTabix.fileName}</strong> + <code>{localTabix.tbiName}</code> ({fmtBytes(localTabix.fileSizeBytes)}) ·
+                Detected Build:{' '}
+                <strong style={{ color: localTabix.assembly === 'unknown' ? '#b45309' : '#1d4ed8' }}>
+                  {localTabix.assembly}
+                </strong>{' '}
+                <span style={{ color: '#64748b' }}>({localTabix.assemblyReason})</span>
+              </span>
+            ) : (
+              localVcf && (
+                <span>
+                  <strong>{localVcf.fileName}</strong> ({fmtBytes(localVcf.fileSizeBytes)}) · Contig:{' '}
+                  <code>{localVcf.contig}</code> · Detected Build:{' '}
+                  <strong style={{ color: localVcf.assembly === 'unknown' ? '#b45309' : '#1d4ed8' }}>
+                    {localVcf.assembly}
+                  </strong>{' '}
+                  <span style={{ color: '#64748b' }}>({localVcf.assemblyReason})</span>
+                </span>
+              )
+            )}
+            {localTabix && localTabix.contigs.length > 1 && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+                <span style={{ color: '#475569', fontWeight: 600 }}>Contig:</span>
+                <select
+                  value={localTabixContig || localTabix.contig}
+                  onChange={(e) => {
+                    const c = e.target.value;
+                    setLocalTabixContig(c);
+                    void runLocalTabixQuery(localTabix, c, 1, 1000000);
+                  }}
+                  style={{
+                    padding: '2px 6px',
+                    borderRadius: 5,
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    fontSize: 12,
+                  }}
+                >
+                  {localTabix.contigs.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {activeSampleCount > 0 && (
               <span style={{ color: '#0369a1', fontWeight: 600 }}>
-                {localVcf.sampleNames.length.toLocaleString()} samples parsed locally
+                {activeSampleCount.toLocaleString()} samples ({localTabix ? 'seeked locally' : 'parsed locally'})
               </span>
             )}
-            {localVcf.truncated && (
+            {localVcf?.truncated && (
               <span style={{ color: '#b45309', fontWeight: 600 }}>
-                (Showing first {localVcf.totalVariantsParsed.toLocaleString()} rows — pack to .vcf.ozl for full multi-million-variant streaming)
+                (Showing first {localVcf.totalVariantsParsed.toLocaleString()} rows — select .vcf.gz + .tbi or pack to .vcf.ozl for full streaming)
               </span>
             )}
           </div>
-          {overlayEnabled && localVcf.assembly === 'GRCh38' && (
+
+          {localTabix && (
+            <div style={{ fontSize: 11.5, color: '#334155' }}>
+              <strong>50 GB+ Local Seeking Active:</strong> Seeking directly via <code>Blob.slice()</code> with zero upload. Type any
+              gene symbol (e.g. <code>BRCA1</code>, <code>TP53</code>, <code>APP</code>) in the Ensembl lookup bar below to jump instantly.
+            </div>
+          )}
+
+          {/* Zero-CLI In-Browser OZLVCF04 Zstd Packer + Pile B Privacy Mode */}
+          {localRawFile && (
+            <div
+              style={{
+                padding: '8px 10px',
+                borderRadius: 7,
+                background: '#eef2ff',
+                border: '1px solid #c7d2fe',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <strong style={{ color: '#312e81', fontSize: 12 }}>Pack Seekable .vcf.ozl in Browser (Zero CLI · Zstd):</strong>
+              {localRawFile.size <= 200 * 1024 * 1024 ? (
+                <>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      fontSize: 12,
+                      color: '#1e293b',
+                      cursor: 'pointer',
+                    }}
+                    title="Removes 100% of individual sample IDs and genotypes while keeping cohort AC/AN/AF/nhomalt totals — safe for public Hugging Face / paper hosting"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={packSitesOnly}
+                      onChange={(e) => setPackSitesOnly(e.target.checked)}
+                      disabled={packing}
+                    />
+                    <span>
+                      Strip patient genotypes (<code>--sites-only</code> / Pile B public summary)
+                    </span>
+                  </label>
+                  <button
+                    onClick={() => void handlePackInBrowser()}
+                    disabled={packing}
+                    style={{
+                      padding: '5px 11px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: packing ? '#6366f1' : '#4f46e5',
+                      color: '#ffffff',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: packing ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {packing
+                      ? `Packing… ${packProgress?.variantsPacked.toLocaleString() ?? 0} vars (${packProgress?.chunksPacked ?? 0} chunks)`
+                      : 'Pack .vcf.ozl in Browser'}
+                  </button>
+                </>
+              ) : (
+                <span style={{ fontSize: 12, color: '#475569' }}>
+                  File is {fmtBytes(localRawFile.size)} (&gt;200 MB browser pack cap). Pack multi-GB cohorts in seconds via CLI:{' '}
+                  <code>ozl-vcf pack {localRawFile.name} --sites-only -o cohort.vcf.ozl</code>
+                </span>
+              )}
+
+              {packResult && (
+                <div
+                  style={{
+                    flex: '1 0 100%',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingTop: 6,
+                    borderTop: '1px solid #c7d2fe',
+                    fontSize: 12,
+                  }}
+                >
+                  <span style={{ color: '#166534', fontWeight: 700 }}>
+                    ✓ Packed OZLVCF04 (RFC 8878 Zstd): {packResult.numVariants.toLocaleString()} variants in{' '}
+                    {(packResult.packMs / 1000).toFixed(2)}s
+                  </span>
+                  <span style={{ color: '#334155' }}>
+                    {fmtBytes(packResult.inputBytes)} → <strong>{fmtBytes(packResult.outputBytes)}</strong> ·{' '}
+                    {packResult.outputSampleCount === 0
+                      ? '0 samples (Pile B privacy-safe)'
+                      : `${packResult.outputSampleCount.toLocaleString()} samples`}
+                  </span>
+                  <button
+                    onClick={() => {
+                      const base = localRawFile.name.replace(/\.vcf(\.gz)?$/i, '');
+                      const suffix = packResult.sitesOnly ? '.sites.vcf.ozl' : '.vcf.ozl';
+                      triggerDownload(packResult.blob, 'application/octet-stream', `${base}${suffix}`);
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: '1px solid #16a34a',
+                      background: '#dcfce7',
+                      color: '#166534',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Download .vcf.ozl
+                  </button>
+                  <button
+                    onClick={() => {
+                      const base = localRawFile.name.replace(/\.vcf(\.gz)?$/i, '');
+                      void openPackedOzlBlob(packResult.blob, `${base}${packResult.sitesOnly ? '.sites' : ''}.vcf.ozl`);
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: '#0f172a',
+                      color: '#ffffff',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Open Packed .vcf.ozl Live
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {overlayEnabled && (localVcf?.assembly === 'GRCh38' || localTabix?.assembly === 'GRCh38') && (
             <div
               role="alert"
               style={{
@@ -1248,7 +1648,7 @@ export function VisualStudio() {
               the built-in ClinVar chr17 overlay is <strong>GRCh37</strong>. Coordinates will not align without liftover!
             </div>
           )}
-          {localVcf.indelCount > 0 && (
+          {localVcf && localVcf.indelCount > 0 && (
             <div style={{ fontSize: 11.5, color: '#475569' }}>
               <strong>Indel Normalization Tip:</strong> Contains {localVcf.indelCount.toLocaleString()} indels
               {localVcf.multiallelicCount > 0 ? ` and ${localVcf.multiallelicCount.toLocaleString()} multiallelic sites` : ''}.
@@ -1277,21 +1677,25 @@ export function VisualStudio() {
         <div>
           <span style={{ color: '#94a3b8' }}>Region: </span>
           <strong style={{ fontFamily: 'monospace' }}>
-            {reader || localVcf ? `${activeContig}:${region.start.toLocaleString()}-${region.end.toLocaleString()}` : '…'}
+            {reader || localVcf || localTabix ? `${activeContig}:${region.start.toLocaleString()}-${region.end.toLocaleString()}` : '…'}
           </strong>
         </div>
         {telemetry && (
           <>
             <div>
-              <span style={{ color: '#94a3b8' }}>{localVcf ? 'Local File: ' : 'Wire: '}</span>
+              <span style={{ color: '#94a3b8' }}>
+                {localTabix ? 'Local Slice: ' : localVcf ? 'Local File: ' : 'Wire: '}
+              </span>
               <strong style={{ color: '#4ade80' }}>{fmtBytes(telemetry.bytesTransferred)}</strong>
             </div>
             <div>
-              <span style={{ color: '#94a3b8' }}>Reqs: </span>
+              <span style={{ color: '#94a3b8' }}>{localTabix ? 'Slices: ' : 'Reqs: '}</span>
               <strong>{telemetry.httpRequests}</strong>
             </div>
             <div>
-              <span style={{ color: '#94a3b8' }}>{localVcf ? 'Local Parse: ' : 'Fetch+WASM: '}</span>
+              <span style={{ color: '#94a3b8' }}>
+                {localTabix ? 'Tabix Seek: ' : localVcf ? 'Local Parse: ' : 'Fetch+Zstd: '}
+              </span>
               <strong>{(telemetry.fetchMs + telemetry.decodeMs).toFixed(1)} ms</strong>
             </div>
           </>
@@ -1383,7 +1787,7 @@ export function VisualStudio() {
           )}
 
           {loading && <span style={{ color: '#93c5fd', fontWeight: 600 }}>Streaming Range…</span>}
-          {isZoomed && (reader || localVcf) && (
+          {isZoomed && (reader || localVcf || localTabix) && (
             <button
               onClick={() => {
                 setActiveFigureId(null);
@@ -1624,7 +2028,7 @@ export function VisualStudio() {
       </div>
 
       {/* Selected Variant Visual Inspector */}
-      {selected && (reader || localVcf) && (
+      {selected && (reader || localVcf || localTabix) && (
         <div
           style={{
             padding: 16,

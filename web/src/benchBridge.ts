@@ -37,7 +37,6 @@ export function installBenchBridge(): void {
 
   const api = {
     async openOzl(url: string) {
-      const wasmUrl = `${import.meta.env.BASE_URL}ozl_dec.wasm`;
       let openBytes = 0;
       let openReqs = 0;
       const origFetch = window.fetch.bind(window);
@@ -50,7 +49,6 @@ export function installBenchBridge(): void {
       };
       const t0 = performance.now();
       ozlReader = await OzlVcfReader.open(url, {
-        wasmUrl,
         cacheMode: 'no-store',
         fetch: meteredFetch,
       });

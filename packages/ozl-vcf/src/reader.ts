@@ -3,6 +3,7 @@ import {
   coalesceCrossChunkRanges,
   decodeHotInfoStream,
   decodeStream0Pos,
+  decodeStream0PosDeltaVarint,
   decodeStream1Alleles,
   decodeStream2QualFilter,
   decodeStream3Af,
@@ -34,6 +35,7 @@ import { getSharedDecoder, OzlWasmDecoder } from './wasm.js';
 const MAGIC_V1 = 'OZLVCF01';
 const MAGIC_V2 = 'OZLVCF02';
 const MAGIC_V3 = 'OZLVCF03';
+const MAGIC_V4 = 'OZLVCF04';
 const FLAG_BLOOM_COMPRESSED = 1 << 0;
 const textDecoder = new TextDecoder('utf-8');
 
@@ -86,7 +88,7 @@ export async function resolveHuggingFaceCommitUrl(
 
 export class OzlVcfReader {
   readonly url: string;
-  readonly version: 1 | 2 | 3;
+  readonly version: 1 | 2 | 3 | 4;
   readonly header: OzlVcfHeader;
   readonly flags: number;
   readonly chunks: ChunkIndexEntry[];
@@ -104,7 +106,7 @@ export class OzlVcfReader {
 
   private constructor(
     url: string,
-    version: 1 | 2 | 3,
+    version: 1 | 2 | 3 | 4,
     header: OzlVcfHeader,
     flags: number,
     chunks: ChunkIndexEntry[],
@@ -197,12 +199,12 @@ export class OzlVcfReader {
       throw new Error('File too small to be a valid .vcf.ozl container');
     }
     const magic = textDecoder.decode(initBuf.subarray(0, 8));
-    if (magic !== MAGIC_V1 && magic !== MAGIC_V2 && magic !== MAGIC_V3) {
+    if (magic !== MAGIC_V1 && magic !== MAGIC_V2 && magic !== MAGIC_V3 && magic !== MAGIC_V4) {
       throw new Error(`Invalid .vcf.ozl magic: "${magic}"`);
     }
     const dv = new DataView(initBuf.buffer, initBuf.byteOffset, 16);
     const version = dv.getUint16(8, true);
-    if (version !== 1 && version !== 2 && version !== 3) {
+    if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
       throw new Error(`Unsupported .vcf.ozl version: ${version}`);
     }
     const flags = dv.getUint16(10, true);
@@ -267,7 +269,7 @@ export class OzlVcfReader {
     const decoder = await decoderPromise;
     return new OzlVcfReader(
       url,
-      version as 1 | 2 | 3,
+      version as 1 | 2 | 3 | 4,
       header,
       flags,
       chunks,
@@ -278,6 +280,13 @@ export class OzlVcfReader {
       options.maxCachedChunks ?? 256,
       bearerToken
     );
+  }
+
+  private decodePos(frame: Uint8Array, numVariants: number): Uint32Array {
+    if (this.version >= 4 || this.header.pos_encoding === 'zigzag_delta_varint') {
+      return decodeStream0PosDeltaVarint(frame, numVariants);
+    }
+    return decodeStream0Pos(frame, numVariants);
   }
 
   clearCache(): void {
@@ -629,7 +638,7 @@ export class OzlVcfReader {
 
     for (const cIdx of uniqueChunkIndices) {
       const chunk = this.chunks[cIdx];
-      const positions = decodeStream0Pos(planned.frames.get(`${cIdx}:0`)!, chunk.numVariants);
+      const positions = this.decodePos(planned.frames.get(`${cIdx}:0`)!, chunk.numVariants);
       const regs = chunkToRegions.get(cIdx)!;
 
       // Collect matching variant index spans within this chunk
@@ -896,7 +905,7 @@ export class OzlVcfReader {
 
     const tParse0 = nowMs();
     const cIdx = matchedChunk.chunkIndex;
-    const posArr = decodeStream0Pos(sitePlanned.frames.get(`${cIdx}:0`)!, matchedChunk.numVariants);
+    const posArr = this.decodePos(sitePlanned.frames.get(`${cIdx}:0`)!, matchedChunk.numVariants);
     const alleles = decodeStream1Alleles(sitePlanned.frames.get(`${cIdx}:1`)!, matchedChunk.numVariants);
     const qf = decodeStream2QualFilter(
       sitePlanned.frames.get(`${cIdx}:2`)!,
@@ -959,7 +968,7 @@ export class OzlVcfReader {
       });
 
       const t0 = nowMs();
-      const positions = decodeStream0Pos(planned.frames.get(`${chunk.chunkIndex}:0`)!, chunk.numVariants);
+      const positions = this.decodePos(planned.frames.get(`${chunk.chunkIndex}:0`)!, chunk.numVariants);
       let lo = 0;
       let hi = chunk.numVariants - 1;
       let found = -1;

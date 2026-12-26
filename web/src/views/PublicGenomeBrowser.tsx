@@ -85,9 +85,7 @@ export function PublicGenomeBrowser() {
   async function getStaticOzl(chr: string): Promise<OzlVcfReader> {
     const existing = ozlReadersRef.current.get(chr);
     if (existing) return existing;
-    const wasmUrl = `${import.meta.env.BASE_URL}ozl_dec.wasm`;
     const r = await OzlVcfReader.open(`${corpusBase}/1kgp3_chr${chr}.vcf.ozl`, {
-      wasmUrl,
       cacheMode: 'no-store',
     });
     ozlReadersRef.current.set(chr, r);

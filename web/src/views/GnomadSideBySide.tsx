@@ -118,7 +118,6 @@ interface Props {
 
 export function GnomadSideBySide({ onNavigate }: Props) {
   const dataBase = useMemo(() => getDataBase(), []);
-  const wasmUrl = `${import.meta.env.BASE_URL}ozl_dec.wasm`;
   const readersRef = useRef<Map<string, OzlVcfReader>>(new Map());
   const runIdRef = useRef(0);
 
@@ -168,7 +167,7 @@ export function GnomadSideBySide({ onNavigate }: Props) {
       const fullUrl = `${dataBase}${p.ozlUrlPath}`;
       let rdr = readersRef.current.get(fullUrl);
       if (!rdr) {
-        rdr = await OzlVcfReader.open(fullUrl, { wasmUrl, cacheMode: 'no-store' });
+        rdr = await OzlVcfReader.open(fullUrl, { cacheMode: 'no-store' });
         readersRef.current.set(fullUrl, rdr);
       }
       const streams: StreamName[] = [

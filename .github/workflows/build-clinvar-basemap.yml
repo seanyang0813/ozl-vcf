@@ -11,9 +11,6 @@ on:
     # Weekly Monday 06:00 UTC (mirrors NCBI ClinVar weekly release cycle)
     - cron: "0 6 * * 1"
 
-env:
-  OPENZL_COMMIT: e0870b4e6804c26f38e442b3a526d2d9c3498669
-
 jobs:
   build-clinvar:
     runs-on: ubuntu-latest
@@ -21,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build zlib1g-dev tabix curl
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build zlib1g-dev libzstd-dev tabix curl
 
       - name: Download latest NCBI ClinVar GRCh38 VCF + tabix index
         run: |
@@ -35,25 +32,17 @@ jobs:
           (tabix -H work/clinvar.vcf.gz; tabix work/clinvar.vcf.gz "${CONTIG}") | bgzip -c > "work/clinvar_chr${CONTIG}.vcf.gz"
           tabix -p vcf "work/clinvar_chr${CONTIG}.vcf.gz"
 
-      - name: Build ozl-vcf CLI
+      - name: Build pure C++17 + libzstd ozl-vcf CLI
         run: |
-          mkdir -p third_party
-          git clone --filter=blob:none https://github.com/facebook/openzl.git third_party/openzl
-          git -C third_party/openzl checkout "${OPENZL_COMMIT}"
-          cmake -S third_party/openzl -B packer/build-openzl -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DOPENZL_BUILD_ALL=OFF -DOPENZL_BUILD_CPP=ON \
-            -DOPENZL_BUILD_TOOLS=ON -DOPENZL_BUILD_LOGGER=ON -DOPENZL_BUILD_TESTS=OFF -DOPENZL_BUILD_BENCHMARKS=OFF \
-            -DOPENZL_BUILD_CLI=OFF -DOPENZL_BUILD_EXAMPLES=OFF -DOPENZL_BUILD_SHARED_LIBS=OFF
-          cmake --build packer/build-openzl -j "$(nproc)"
           cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build packer/build -j "$(nproc)"
 
-      - name: Pack OZLVCF03 with ClinVar Hot INFO sub-streams
+      - name: Pack OZLVCF04 (RFC 8878 Zstd) with ClinVar Hot INFO sub-streams
         run: |
           CONTIG="${{ inputs.contig || '17' }}"
           ./packer/build/ozl-vcf pack "work/clinvar_chr${CONTIG}.vcf.gz" \
             -o "work/clinvar_grch38_chr${CONTIG}.vcf.ozl" \
-            --chunk-size 4096 --bloom-bits 18 --bloom-shards 16 --threads 4 \
+            --zstd-level 12 --chunk-size 4096 --bloom-bits 18 --bloom-shards 16 --threads 4 \
             --hot-info "CLNSIG,CLNREVSTAT,CLNDN,GENEINFO,MC,CLNVC,RS,AF_ESP" \
             --benchmark-json "work/clinvar_grch38_chr${CONTIG}.bench.json"
           ls -lh "work/clinvar_grch38_chr${CONTIG}.vcf.ozl"

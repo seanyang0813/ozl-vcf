@@ -215,7 +215,6 @@ export function CustomOzlViewer() {
     setRsidNote(null);
     try {
       const rdr = await OzlVcfReader.open(url, {
-        wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm`,
         bearerToken: tokenOverride ?? hfToken,
       });
       setReader(rdr);
@@ -247,7 +246,7 @@ export function CustomOzlViewer() {
     setError(null);
     setRsidNote(null);
     try {
-      const rdr = await OzlVcfReader.openFile(file, { wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm` });
+      const rdr = await OzlVcfReader.openFile(file);
       setReader(rdr);
       setActiveLabel(`Local file: ${file.name}`);
       setUrlInput(`local://${file.name}`);

@@ -104,7 +104,13 @@ const std::vector<HotInfoFieldSpec>& VcfReader::configure_hot_info(
             vep_summary_hot_idx_ = static_cast<int>(hot_info_fields_.size());
         } else {
             auto it = info_type_map_.find(key);
-            spec.type = (it != info_type_map_.end()) ? it->second : "str";
+            if (it != info_type_map_.end()) {
+                spec.type = it->second;
+            } else if (key == "AC" || key == "AN" || key == "nhomalt") {
+                spec.type = "u32";
+            } else {
+                spec.type = "str";
+            }
             spec.is_virtual = false;
         }
         hot_info_lookup_[key] = hot_info_fields_.size();
@@ -235,7 +241,8 @@ bool VcfReader::open(const std::string& path, std::string& err) {
                 if (!tab) break;
                 p = tab + 1;
             }
-            gt_row_bytes_ = (static_cast<uint32_t>(sample_names_.size()) * 2U + 7U) / 8U;
+            input_num_samples_ = static_cast<uint32_t>(sample_names_.size());
+            gt_row_bytes_ = (input_num_samples_ * 2U + 7U) / 8U;
             return true;
         }
         err = "Malformed VCF header: expected #CHROM header line before data";
@@ -527,6 +534,62 @@ bool VcfReader::read_chunk(
             has_af = true;
         }
 
+        // Privacy-safe --sites-only mode: tally AC/AN/AF/nhomalt from sample genotypes without storing ANY sample/GT bytes!
+        if (sites_only_ && input_num_samples_ > 0 && p < end) {
+            const char* c8_end = find_tab(p, end);
+            p = (c8_end < end) ? (c8_end + 1) : end;
+            uint32_t alt_alleles_seen = 0;
+            uint32_t called_alleles = 0;
+            uint32_t hom_alt_seen = 0;
+            for (uint32_t s = 0; s < input_num_samples_ && p <= end; ++s) {
+                const char* s_end = find_tab(p, end);
+                const char* gt_end = static_cast<const char*>(
+                        std::memchr(p, ':', static_cast<size_t>(s_end - p)));
+                const char* gt_stop = gt_end ? gt_end : s_end;
+                const size_t gt_len = static_cast<size_t>(gt_stop - p);
+                if (gt_len == 3 && (p[0] == '0' || p[0] == '1') && (p[1] == '|' || p[1] == '/') && (p[2] == '0' || p[2] == '1')) {
+                    uint32_t a = static_cast<uint32_t>(p[0] - '0');
+                    uint32_t b = static_cast<uint32_t>(p[2] - '0');
+                    alt_alleles_seen += a + b;
+                    called_alleles += 2;
+                    if (a == 1 && b == 1) ++hom_alt_seen;
+                } else {
+                    const char* q = p;
+                    uint32_t sample_alt = 0;
+                    uint32_t sample_called = 0;
+                    while (q < gt_stop) {
+                        if (*q == '|' || *q == '/') { ++q; continue; }
+                        if (*q == '.') { ++q; continue; }
+                        uint32_t al = 0;
+                        while (q < gt_stop && *q >= '0' && *q <= '9') {
+                            al = al * 10U + static_cast<uint32_t>(*q - '0');
+                            ++q;
+                        }
+                        ++sample_called;
+                        if (al > 0) ++sample_alt;
+                    }
+                    alt_alleles_seen += sample_alt;
+                    called_alleles += sample_called;
+                    if (sample_called >= 2 && sample_alt == sample_called) ++hom_alt_seen;
+                }
+                if (s_end >= end) break;
+                p = s_end + 1;
+            }
+            if (!has_af) {
+                af = (called_alleles > 0)
+                         ? static_cast<float>(static_cast<double>(alt_alleles_seen) / called_alleles)
+                         : 0.0f;
+                has_af = true;
+            }
+            for (size_t k = 0; k < n_hot; ++k) {
+                if (hot_info_fields_[k].type == "u32" && row_u32[k] == 0xFFFFFFFFU) {
+                    if (hot_info_fields_[k].name == "AC") row_u32[k] = alt_alleles_seen;
+                    else if (hot_info_fields_[k].name == "AN") row_u32[k] = called_alleles;
+                    else if (hot_info_fields_[k].name == "nhomalt") row_u32[k] = hom_alt_seen;
+                }
+            }
+        }
+
         // Flush Hot INFO row values
         for (size_t k = 0; k < n_hot; ++k) {
             const std::string& t = hot_info_fields_[k].type;
@@ -560,8 +623,8 @@ bool VcfReader::read_chunk(
             }
         }
 
-        // Stream 5 + Stream 7: FORMAT/GT (only when n_samples > 0)
-        if (n_samples > 0 && p < end) {
+        // Stream 5 + Stream 7: FORMAT/GT (only when n_samples > 0 and not sites_only_)
+        if (!sites_only_ && n_samples > 0 && p < end) {
             const char* c8_end = find_tab(p, end);
             std::string_view fmt_sv(p, static_cast<size_t>(c8_end - p));
             bool row_has_extra_fmt = !(fmt_sv.size() == 2 && fmt_sv[0] == 'G' && fmt_sv[1] == 'T');
@@ -678,9 +741,14 @@ bool VcfReader::read_chunk(
         return false;
     }
 
-    // Stream 0: POS (u32[M])
-    out_chunk.streams[0].resize(static_cast<size_t>(M) * sizeof(uint32_t));
-    std::memcpy(out_chunk.streams[0].data(), positions.data(), out_chunk.streams[0].size());
+    // Stream 0: POS (OZLVCF04 ZigZag delta-varint ULEB128 for compact sorted coordinate coding)
+    out_chunk.streams[0].reserve(static_cast<size_t>(M) * 2 + 8);
+    int64_t prev_pos = 0;
+    for (uint32_t i = 0; i < M; ++i) {
+        const int64_t cur = static_cast<int64_t>(positions[i]);
+        write_zigzag_varint(out_chunk.streams[0], cur - prev_pos);
+        prev_pos = cur;
+    }
 
     // Stream 1: allele_count[M] + uleb128/ascii pairs
     out_chunk.streams[1].reserve(allele_counts.size() + allele_strings.size());

@@ -89,7 +89,6 @@ const CLI_SNIPPET = `ozl-vcf pack gnomad.exomes.v4.1.sites.chr21.vcf.bgz -o gnom
 
 export function LiveDemoHome({ onNavigate }: Props) {
   const dataBase = useMemo(() => getDataBase(), []);
-  const wasmUrl = `${import.meta.env.BASE_URL}ozl_dec.wasm`;
 
   const readersRef = useRef<Map<string, OzlVcfReader>>(new Map());
   const tabixRef = useRef<TabixVcfClient | null>(null);
@@ -106,7 +105,7 @@ export function LiveDemoHome({ onNavigate }: Props) {
     reqs: 0,
     wallMs: 0,
     variants: 0,
-    label: '@ozl/vcf (WASM + HTTP Range)',
+    label: '@ozl/vcf (Zstd + HTTP Range)',
   });
   const [bgzipLane, setBgzipLane] = useState<LaneState>({
     status: 'idle',
@@ -140,7 +139,7 @@ export function LiveDemoHome({ onNavigate }: Props) {
   async function getReader(url: string): Promise<OzlVcfReader> {
     const cached = readersRef.current.get(url);
     if (cached) return cached;
-    const r = await OzlVcfReader.open(url, { wasmUrl, cacheMode: 'no-store' });
+    const r = await OzlVcfReader.open(url, { cacheMode: 'no-store' });
     readersRef.current.set(url, r);
     return r;
   }
@@ -340,7 +339,7 @@ export function LiveDemoHome({ onNavigate }: Props) {
     });
     try {
       const t0 = performance.now();
-      const rdr = await OzlVcfReader.openFile(file, { wasmUrl });
+      const rdr = await OzlVcfReader.openFile(file);
       const first = rdr.chunks[0];
       const start = first ? first.startPos : 1;
       const end = first ? Math.min(first.startPos + 500000, rdr.chunks[rdr.chunks.length - 1].endPos) : 500000;

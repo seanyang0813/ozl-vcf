@@ -23,6 +23,8 @@ export const STREAM_NAME_TO_INDEX: Record<BaseStreamName, number> = {
 export interface OzlVcfHeader {
   version?: number;
   layout?: 'chunk-major' | 'section-major';
+  codec?: 'zstd' | 'openzl';
+  pos_encoding?: 'u32' | 'zigzag_delta_varint';
   num_streams?: number;
   contig: string;
   num_samples: number;
