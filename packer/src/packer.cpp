@@ -1,3 +1,4 @@
+#include "bio_model.hpp"
 #include "packer.hpp"
 #include "bloom.hpp"
 #include "format.hpp"
@@ -217,7 +218,9 @@ static TrainedStreamProfile train_stream_profile(
         size_t stream_idx,
         const std::string& stream_name,
         const std::string& hot_type,
-        const std::vector<RawChunk>& train_chunks) {
+        const std::vector<RawChunk>& train_chunks,
+        const BioModelBundle* bio_model,
+        bool bio_only) {
     TrainedStreamProfile profile;
     std::vector<const std::vector<uint8_t>*> samples;
     samples.reserve(train_chunks.size());
@@ -230,6 +233,40 @@ static TrainedStreamProfile train_stream_profile(
         profile.serialized_compressor = build_zstd_compressor(6);
         profile.description = "empty";
         return profile;
+    }
+
+    const std::string role = stream_role_for(stream_idx, hot_type);
+    const BioRoleModel* role_model = nullptr;
+    if (bio_model) {
+        auto it = bio_model->roles.find(role);
+        if (it != bio_model->roles.end() && !it->second.serialized_compressor.empty()) {
+            role_model = &it->second;
+        }
+    }
+
+    // Zero-train-time general bio mode (--bio-model + --bio-only):
+    // Apply the general bio-trained OpenZL ACE model directly without per-file autotuning!
+    if (bio_only && role_model) {
+        size_t comp_bytes = 0;
+        std::string err;
+        // Quick 1-chunk verification guard (falls back to zstd(15) if a schema edge case occurs)
+        std::vector<const std::vector<uint8_t>*> one_sample;
+        for (const auto* s : samples) {
+            if (!s->empty()) {
+                one_sample.push_back(s);
+                break;
+            }
+        }
+        if (evaluate_serialized_compressor(role_model->serialized_compressor, one_sample, comp_bytes, err)) {
+            profile.serialized_compressor = role_model->serialized_compressor;
+            profile.description = role_model->description;
+            profile.sample_comp_bytes = comp_bytes;
+            std::cerr << "  [stream " << stream_idx << " " << stream_name
+                      << "] general bio-model '" << role << "' -> " << profile.description << "\n";
+            return profile;
+        }
+        std::cerr << "  [stream " << stream_idx << " " << stream_name
+                  << "] warn: bio-model '" << role << "' failed verify (" << err << "), falling back\n";
     }
 
     size_t best_bytes = std::numeric_limits<size_t>::max();
@@ -253,6 +290,10 @@ static TrainedStreamProfile train_stream_profile(
             }
         }
     };
+
+    if (role_model) {
+        try_candidate(role_model->serialized_compressor, role_model->description);
+    }
 
     try_candidate(build_zstd_compressor(6), "zstd(6)");
     try_candidate(build_zstd_compressor(9), "zstd(9)");
@@ -296,6 +337,19 @@ int run_pack(const PackOptions& opts) {
     using Clock = std::chrono::steady_clock;
     const auto t_start = Clock::now();
 
+    std::unique_ptr<BioModelBundle> bio_model;
+    if (!opts.bio_model_path.empty()) {
+        bio_model = std::make_unique<BioModelBundle>();
+        std::string merr;
+        if (!load_bio_model(opts.bio_model_path, *bio_model, merr)) {
+            std::cerr << "Error loading --bio-model: " << merr << "\n";
+            return 1;
+        }
+        std::cerr << "Loaded general bio OpenZL model '" << bio_model->name
+                  << "' (" << bio_model->roles.size() << " roles, bio_only="
+                  << (opts.bio_only ? "true" : "false") << ")\n";
+    }
+
     VcfReader reader;
     std::string err;
     if (!reader.open(opts.input_path, err)) {
@@ -331,12 +385,13 @@ int run_pack(const PackOptions& opts) {
               << ", format=" << (is_v3 ? "OZLVCF03" : "OZLVCF02")
               << ", bloom_shards=" << bloom_shards << ")\n";
 
-    // Phase 1: Read training sample chunks
+    // Phase 1: Read training sample chunks (only 1 chunk needed in --bio-only mode!)
+    const uint32_t needed_train_chunks = (bio_model && opts.bio_only) ? 1U : opts.train_chunks;
     std::vector<RawChunk> buffered_chunks;
-    buffered_chunks.reserve(opts.train_chunks);
+    buffered_chunks.reserve(needed_train_chunks);
     uint32_t next_chunk_idx = 0;
 
-    while (buffered_chunks.size() < opts.train_chunks) {
+    while (buffered_chunks.size() < needed_train_chunks) {
         RawChunk ch;
         if (!reader.read_chunk(opts.chunk_size, bloom_shards, blocks_per_shard, opts.include_info, ch, err)) {
             break;
@@ -354,7 +409,8 @@ int run_pack(const PackOptions& opts) {
     const auto t_train_start = Clock::now();
     std::vector<TrainedStreamProfile> profiles(num_streams);
     for (size_t s = 0; s < num_streams; ++s) {
-        profiles[s] = train_stream_profile(s, stream_names[s], stream_hot_types[s], buffered_chunks);
+        profiles[s] = train_stream_profile(
+                s, stream_names[s], stream_hot_types[s], buffered_chunks, bio_model.get(), opts.bio_only);
     }
     const double train_secs = std::chrono::duration<double>(Clock::now() - t_train_start).count();
 

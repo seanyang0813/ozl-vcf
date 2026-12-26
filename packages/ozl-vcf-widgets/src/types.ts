@@ -206,7 +206,7 @@ export function filterVisualVariants(
 export interface GeneModel {
   symbol: string;
   transcript: string;
-  assembly: 'GRCh37' | 'GRCh38';
+  assembly: 'GRCh37' | 'GRCh38' | 'mm39' | string;
   contig: string;
   strand: 1 | -1;
   /** Optional coding sequence genomic boundaries [cdsStart, cdsEnd] for UTR (50%) vs CDS (100%) rendering & 55bp NMD calculation. */

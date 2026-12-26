@@ -280,7 +280,7 @@ export function VisualStudio() {
 
   // Live Ensembl REST gene track lookup
   const [ensemblSymbol, setEnsemblSymbol] = useState<string>('');
-  const [ensemblAssembly, setEnsemblAssembly] = useState<'GRCh38' | 'GRCh37'>('GRCh38');
+  const [ensemblAssembly, setEnsemblAssembly] = useState<'GRCh38' | 'GRCh37' | 'mm39'>('GRCh38');
   const [ensemblLoading, setEnsemblLoading] = useState<boolean>(false);
 
   // Optional dual-track ClinVar overlay (for 1000G BRCA1 or local chr17 VCFs)
@@ -1481,7 +1481,7 @@ export function VisualStudio() {
             <select
               aria-label="Ensembl assembly"
               value={ensemblAssembly}
-              onChange={(e) => setEnsemblAssembly(e.target.value as 'GRCh38' | 'GRCh37')}
+              onChange={(e) => setEnsemblAssembly(e.target.value as 'GRCh38' | 'GRCh37' | 'mm39')}
               style={{
                 padding: '3px 5px',
                 borderRadius: 6,
@@ -1492,6 +1492,7 @@ export function VisualStudio() {
             >
               <option value="GRCh38">GRCh38</option>
               <option value="GRCh37">GRCh37</option>
+              <option value="mm39">mm39 (Mouse)</option>
             </select>
             <button
               type="submit"

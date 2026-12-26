@@ -33,6 +33,7 @@ add_executable(ozl-vcf
     src/main.cpp
     src/vcf_reader.cpp
     src/packer.cpp
+    src/bio_model.cpp
 )
 
 target_include_directories(ozl-vcf PRIVATE

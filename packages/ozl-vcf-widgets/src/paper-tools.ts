@@ -93,16 +93,18 @@ export function computeNmdEscapeIntervals(gene: GeneModel): Array<[number, numbe
  */
 export async function fetchEnsemblGeneModel(
   symbol: string,
-  assembly: 'GRCh38' | 'GRCh37' = 'GRCh38',
-  species = 'homo_sapiens'
+  assembly: 'GRCh38' | 'GRCh37' | 'mm39' = 'GRCh38',
+  species?: string
 ): Promise<GeneModel> {
-  const clean = symbol.trim().toUpperCase();
+  const clean = symbol.trim();
   if (!clean) throw new Error('Gene symbol is required');
+  const resolvedSpecies = species ?? (assembly === 'mm39' ? 'mus_musculus' : 'homo_sapiens');
+  const querySym = assembly === 'mm39' ? clean : clean.toUpperCase();
   const host = assembly === 'GRCh37' ? 'https://grch37.rest.ensembl.org' : 'https://rest.ensembl.org';
-  const url = `${host}/lookup/symbol/${encodeURIComponent(species)}/${encodeURIComponent(clean)}?expand=1&content-type=application/json`;
+  const url = `${host}/lookup/symbol/${encodeURIComponent(resolvedSpecies)}/${encodeURIComponent(querySym)}?expand=1&content-type=application/json`;
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(`Ensembl lookup failed for "${clean}" on ${assembly} (HTTP ${res.status})`);
+    throw new Error(`Ensembl lookup failed for "${querySym}" on ${assembly} (HTTP ${res.status})`);
   }
   const data = (await res.json()) as {
     display_name?: string;
@@ -125,16 +127,16 @@ export async function fetchEnsemblGeneModel(
     transcripts.find((t) => t.biotype === 'protein_coding' && (t.Exon?.length ?? 0) > 0) ??
     transcripts[0];
   if (!chosen || !chosen.Exon || chosen.Exon.length === 0) {
-    throw new Error(`No canonical transcript exons returned by Ensembl for "${clean}"`);
+    throw new Error(`No canonical transcript exons returned by Ensembl for "${querySym}"`);
   }
   const strand: 1 | -1 = data.strand === -1 ? -1 : 1;
   const exons: Array<[number, number]> = chosen.Exon.map((e) => [Math.min(e.start, e.end), Math.max(e.start, e.end)]);
   // Ensure 5' -> 3' transcript order
   exons.sort((a, b) => (strand === 1 ? a[0] - b[0] : b[0] - a[0]));
   const rawContig = data.seq_region_name ?? '1';
-  const contig = assembly === 'GRCh38' && !rawContig.startsWith('chr') ? `chr${rawContig}` : rawContig;
+  const contig = assembly !== 'GRCh37' && !rawContig.startsWith('chr') ? `chr${rawContig}` : rawContig;
   return {
-    symbol: data.display_name ?? clean,
+    symbol: data.display_name ?? querySym,
     transcript: chosen.id,
     assembly,
     contig,

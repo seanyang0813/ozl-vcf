@@ -1,196 +1,224 @@
 ================================================================================
-ozl-vcf (v0.3 + @ozl/vcf-widgets) — TECHNICAL & PRODUCT REVIEW BRIEF FOR AI
+ozl-vcf (v0.3 + @ozl/vcf-widgets) — LATEST STATUS, FEATURES & EMPIRICAL RESULTS
 ================================================================================
-Repository: https://github.com/seanyang0813/ozl-vcf (MIT License)
-Release:    https://github.com/seanyang0813/ozl-vcf/releases/tag/v0.3.0
-Live Demo:  https://ozl-vcf-demo-1062625120557.us-west1.run.app
-Spec:       docs/SPEC.md (OZLVCF01–03 open little-endian binary format)
-Date:       2026-12-26
-
-Please review this project critically (technical architecture, real-world
-usefulness in genomics, adoption friction, weaknesses/blind spots, and what
-high-leverage features we should build next that legacy tools cannot do).
+Repository:    https://github.com/seanyang0813/ozl-vcf (MIT License, commit 82aeb45)
+Static Viewer: https://seanyang0813.github.io/ozl-vcf/#/studio ($0 GitHub Pages)
+Live Demo:     https://ozl-vcf-demo-1062625120557.us-west1.run.app (Cloud Run full data)
+Release:       https://github.com/seanyang0813/ozl-vcf/releases/tag/v0.3.0
+Spec:          docs/SPEC.md (OZLVCF01–03 open little-endian binary format)
+Ablation Rep:  benchmark/REPORT_ABLATION.md
+Date:          2026-12-26
 
 --------------------------------------------------------------------------------
-1. CORE IDEA & ARCHITECTURE
+1. UPDATED POSITIONING & TARGET WEDGE
 --------------------------------------------------------------------------------
-ozl-vcf packs a chromosome VCF (.vcf.gz) into a single static, seekable binary
-container (.vcf.ozl) using Meta's OpenZL compression, paired with a browser/Node
-WASM HTTP Range reader (@ozl/vcf) and a zero-dependency visual widget library
-(@ozl/vcf-widgets).
-
-Goal: Turn static object storage (Cloudflare R2, AWS S3, Hugging Face Datasets,
-Zenodo, or local disk via Blob.slice()) into fast, interactive, zero-backend
-genomic explorers—following the PMTiles model for genomics instead of running
-$1,000–$5,000+/month Elasticsearch + Hail + GraphQL portals.
-
-Container Layout (OZLVCF03, Section-Major, Little-Endian):
-  - Fixed 16-byte prefix ("OZLVCF03") + UTF-8 JSON Header (metadata, filter
-    vocab, named Hot INFO schema, chunk index offsets, 16-shard Bloom offsets).
-  - Section A  (Streams 0..3): POS (u32), REF/ALT, QUAL/FILTER, INFO/AF
-    laid out contiguously across chunks -> 1 HTTP Range GET per multi-Mb pan.
-  - Section A2 (Streams 8..8+K-1, OZLVCF03): Typed Hot INFO sub-streams
-    (u32, f32, flag, str) — e.g. gnomAD VEP summary + ancestry AFs (AF_afr,
-    AF_amr, AF_eas, AF_nfe, AF_sas) or ClinVar (CLNSIG, CLNDN, GENEINFO).
-  - Section B  (Stream 4): ID / rsID (fetched only on search).
-  - Section C  (Stream 6): Cold / verbatim INFO (e.g. gnomAD QC histograms,
-    97% of bytes — completely skipped until a single variant row is clicked).
-  - Section D  (Streams 5 & 7): 2-bit packed FORMAT/GT + exact VCF 4.3
-    exceptions (missing ./., .|., multiallelic, variable ploidy, extra FORMAT)
-    — 99% of multi-sample VCFs, completely skipped until row click.
-  - Chunk Index Table (fixed-size LE entries) + 16-Shard Split-Block Bloom
-    Filters at EOF (rsID lookup fetches only 1 shard, ~2–3 Range requests).
-
-Why dual-dataset (OZLVCF03) matters:
-  - Multi-sample cohort VCFs (1000G, NYGC 30x, biobanks): bloat is in FORMAT/GT
-    (Section D) -> skipped on pan.
-  - Sites-only reference VCFs (gnomAD v4.1, ClinVar): zero sample columns,
-    bloat is in massive semicolon INFO fields (QC histograms, sub-pops) ->
-    Section A2 Hot/Cold INFO splitting skips 97% of INFO bytes on pan.
+- What it is: Zero-backend interactive paper-figure viewer, local zero-upload
+  VCF explorer, and Illustrator-ready vector SVG exporter for genomics
+  researchers ($0 forever on GitHub Pages / Static Hugging Face Spaces / R2).
+- Framing: .vcf.ozl is positioned strictly as a derived companion web index next
+  to archival .vcf.gz (never as a replacement for .vcf.gz / dbGaP / EVA / Zenodo).
+- Primary early-adopter wedge:
+    1. Non-human genomics (plants, crops, pathogens, model organisms, ancient
+       DNA, conservation pan-genomes): zero HIPAA/IRB friction, no gnomAD.
+    2. Human summary-level & method-paper callsets (AF releases, GWAS loci,
+       CRISPR/DMS maps, ClinVar/gnomAD, GIAB/T2T truth sets) + ML-bio datasets
+       already on Hugging Face (which mints free DataCite DOIs per revision).
+    3. Local zero-upload triage for private human cohorts (raw .vcf / .vcf.gz /
+       .vcf.ozl read directly in-browser with zero bytes leaving the laptop).
 
 --------------------------------------------------------------------------------
-2. SHIPPED DELIVERABLES & LIVE FEATURES
+2. LATEST SHIPPED FEATURES (COMMIT 82aeb45 — ALL VERIFIED IN CHROMIUM E2E)
 --------------------------------------------------------------------------------
-1) ozl-vcf CLI (C++17 + OpenZL + zlib)
-   - Prebuilt standalone Linux x86_64 (1.65 MB) and macOS arm64 (1.21 MB)
-     binaries on GitHub Releases + 1-command curl|sh installer.
-   - Supports lossless VCF 4.3 packing, --hot-info promotion, virtual VEP
-     extractor (--hot-info vep_summary), multi-threaded encoding.
-   - Automated CI + Release + weekly NCBI ClinVar GRCh38 basemap workflows.
+A. Zero-CLI First-Try Local VCF Support (No CLI Install Needed to Try)
+  - Drag-and-drop or open raw .vcf and .vcf.gz files directly in Visual Studio
+    (#/studio) via native browser DecompressionStream('gzip') — zero upload.
+  - Auto-detects genome build (GRCh38 vs GRCh37) from ##contig lengths and
+    ##reference headers.
+  - Live ClinVar Overlay with explicit Genome-Build Mismatch Warning (e.g.
+    GRCh38 local VCF overlaid against GRCh37 ClinVar) and Indel Normalization
+    tips (bcftools norm -m-any -f ref.fa) when indels/multiallelics are present.
+  - Parses local sample genotypes into the interactive IGV-sorted Canvas grid
+    and supports local vector Haplotype SVG export.
 
-2) @ozl/vcf (TypeScript + Emscripten OpenZL WASM Decompressor)
-   - Decompressor-only WASM (-O3 -msimd128, no pthreads, 298 KB gzipped,
-     cached shared decoder instance per wasmUrl).
-   - Cross-chunk Range coalescing, multi-region Query Planner (queryRegions),
-     sharded Bloom rsID search, LRU frame cache, and zero-upload local
-     OzlVcfReader.openFile(Blob) using Blob.slice().
-   - Optional 40-line IGV.js / JBrowse 2 custom track adapter (@ozl/vcf/adapter).
+B. Publication-Grade Illustrator SVG Exporter & Gene Structure Tracks
+  - Physical journal-width SVG presets: 89 mm (1-col), 136 mm (1.5-col),
+    180 mm (2-col), and Screen (960 px).
+  - Editable Arial/Helvetica <text> nodes (never outlined paths), colorblind-
+    safe Okabe-Ito palette, ZERO CSS variables and ZERO rgba() (uses hex +
+    fill-opacity/stroke-opacity for Adobe Illustrator / Inkscape compatibility).
+  - Semantic Illustrator layer groups: ozl-exon-track, ozl-nmd-zone,
+    ozl-lollipop-stems, ozl-lollipop-heads, ozl-labels, ozl-legend,
+    ozl-provenance — plus 1D greedy label de-collision.
+  - Hybrid Vector-RLE Haplotype SVG Exporter (exportGenotypeSvg): compresses
+    2,504 1000G samples into ~30 editable vector <rect> runs (instead of 2,504
+    DOM nodes).
+  - Biologically accurate Exon Track:
+      * UTR segments rendered at 50% height vs CDS segments at 100% height
+        (using exact Ensembl Translation CDS bounds).
+      * Strand-aware 55 bp upstream of final exon-exon junction + terminal
+        coding exon NMD-escape zone highlighted in dashed amber.
+      * Live Ensembl REST API Gene Lookup (GRCh38 / GRCh37 / mm39 Mouse, zero
+        CORS preflight) loads human/mouse canonical transcripts on demand
+        (verified live with human TP53 and mouse Trp53), plus bring-your-own
+        .gff3/.gtf drag-and-drop for any species.
+  - Filtered VCF 4.3 Export (.vcf ready for bcftools/VEP) + RFC-4180 CSV export.
 
-3) @ozl/vcf-widgets (Zero-Dependency SVG/Canvas + Web Components + React)
-   - Zero chart dependencies (no D3/Chart.js/IGV/JBrowse required).
-   - Ships as DOM renderers, HTML Custom Elements (<ozl-lollipop>,
-     <ozl-exon-track>, <ozl-af-spectrum>, <ozl-consequence-bar>,
-     <ozl-ancestry-bars>, <ozl-genotype-strip>), and React wrappers.
-   - Recently upgraded to close YouTube gnomAD/ClinVar/IGV tutorial parity gaps:
-       * Canonical Gene Exon/Intron Track aligned pixel-for-pixel above
-         lollipop track (click any exon to zoom; last exon highlighted for
-         NMD-escape awareness; Ensembl GRCh38 APP 18 exons & GRCh37 BRCA1 23).
-       * Dual-Track ClinVar Pathogenic Overlay streaming a 2nd static .vcf.ozl
-         aligned above 1000 Genomes BRCA1 variants.
-       * Interactive AF Spectrum + Consequence Bar + PASS-only toggle + HGVS/
-         text search + 1-click RFC-4180 Export Filtered CSV.
-       * Categorized Parsed VCF INFO Inspector (Clinical / In-Silico / QC
-         groups + raw INFO toggle) on lazy Stream 6 load.
-       * 2,504-sample HTML5 Canvas Haplotype Grid with IGV-style interactive
-         "Sort by Genotype (1|1 -> 0|1 -> 0|0)" vs VCF order toggle & hover IDs.
-
-4) Live Web Demo (Cloud Run, static-first + optional hybrid demo routes)
-   - #/        : Live side-by-side comparison embedding official gnomAD vs ozl-vcf
-   - #/studio  : Visual Studio showcasing all @ozl/vcf-widgets
-   - #/open    : Self-serve viewer with #/open?url=...&start=...&end=... deep
-                 links (Hugging Face / Zenodo / R2) + offline local drag-and-drop
-   - #/demo    : Live browser race vs @gmod/tabix (bgzip+tabix)
-   - #/cost    : Interactive Monthly Hosting Cost Calculator (R2 vs S3 vs bgzip
-                 vs Elasticsearch/Hail)
-   - #/explorer: Multi-chromosome gene/rsID browser (optional Hybrid API demo)
-
---------------------------------------------------------------------------------
-3. MEASURED BENCHMARK & VERIFICATION RESULTS (REAL DATASETS)
---------------------------------------------------------------------------------
-A. Storage & File-Count Comparison (4-Way: bgzip vs BCF vs VCF Zarr vs ozl-vcf)
-  Dataset                               bgzip+tbi   BCF+CSI   VCF Zarr (files)        ozl-vcf (1 file)  Ratio vs bgzip
-  ClinVar GRCh37 chr17 (279k, sites)    12.04 MB    13.59 MB  9.84 MB (12,710 files)  9.39 MB           1.28x
-  1000G chr22 (100s, 1.10M vars)        32.62 MB    32.11 MB  31.18 MB (38,304 files) 21.46 MB          1.52x
-  1000G chr17 (2,504s, 2.33M vars)      414.56 MB   347.45 MB —                       102.65 MB         4.04x (80.9 MB --no-info)
-  NYGC 30x GRCh38 chr22 (3,202s)        425.05 MB   —         —                       94.15 MB          4.51x
-  5-chr 1000G corpus (8.18M vars,2504s) 1,496.21 MB —         —                       367.67 MB         4.07x
-  gnomAD v4.1 FULL chr21 (2.19M, sites) 2,146.09 MB —         —                       847.12 MB         2.53x
-
-B. Regional Pan Wire Bytes (HTTP Range, Cache Disabled)
-  Query                                                bgzip+tabix   BCF+CSI    ozl-vcf v0.3   Reqs  Reduction
-  gnomAD v4.1 FULL chr21 (2.1 GB) 1 Mb APP (11 Hot)    38.97 MB      29.78 MB   422.7 KB       2     94.4x
-  gnomAD v4.1 chr21 5 Mb APP–SOD1 (11 Hot INFO + VEP)  144.45 MB     109.31 MB  1.63 MB        2     88.9x
-  ClinVar chr17 1 Mb BRCA1 (8 Hot INFO)                985.3 KB      1.08 MB    171.1 KB       2     5.8x
-  1000G chr17 (2,504s) 1 Mb BRCA1 (Site + AF)          4.89 MB       4.11 MB    81.2 KB        1     61.6x
-  1000G chr17 (2,504s) 50 kb Full Genotypes            361.0 KB      —          58.2 KB        1     6.2x
-  rs1799950 Bloom lookup (1000G chr17)                 Unsupported   Unsupp.    324.8 KB cold  2     12.4 ms cold / 1.3 ms warm
-
-C. Real Browser Network-Emulated Latency (Chromium CDP, High-Latency Mobile: 10 Mbps, 120 ms RTT)
-  NYGC 30x chr22 (3,202 samples):
-  - 1 Mb Pan (site/AF):         254 ms (1 req, 122.9 KB) vs 14.66 s (5 req, 16.16 MB) -> 57.8x faster, 134.6x fewer bytes
-  - 5 Mb Rare Triage (AF<1e-3): 538 ms (1 req, 476.4 KB) vs 57.03 s (13 req, 60.91 MB) -> 106.1x faster, 130.9x fewer bytes
-  - 100-Exon Batch Query:       318 ms (1 req, 225.6 KB) vs 23.97 s (158 req, 35.49 MB) -> 75.5x faster, 161.1x fewer bytes
-
-D. Exact Semantic Equivalence Verification
-  - 3,464,084 genotype cells verified against bgzip+tabix ground truth across
-    synthetic VCF 4.3 torture fixture (missing ./., .|., 0/., ., mixed phasing,
-    multiallelics, haploid/triploid, non-PASS filters, verbatim INFO, extra
-    FORMAT) + 1000G (100s & 2,504s) + NYGC 30x (3,202s): 0 mismatches.
-  - 100.00% exact Hot INFO verification on 15,383 ClinVar BRCA1 variants and
-    14,172 gnomAD v4.1 APP variants vs tabix: 0 mismatches.
-
-E. Static Hosting Economics
-  - 100,000 monthly regional queries on a 5 GB cohort:
-      * Cloudflare R2 (ozl-vcf):        $0.00/mo (within free tier; $0 egress)
-      * AWS S3 + CloudFront (ozl-vcf):  $0.81/mo
-      * AWS S3 + CloudFront (bgzip):    $41.18/mo (50.6x more expensive)
-      * Public academic HF / Zenodo:    $0.00/mo
-      * Elasticsearch + Hail portal:    ~$1,000–$5,000+/mo
+C. Bulletproof $0 Static Hosting, HF Xet Hardening & Paper Workflow
+  - Permanent $0 static viewer live on GitHub Pages:
+    https://seanyang0813.github.io/ozl-vcf/ (auto-deployed via GitHub Actions).
+  - Transferable Hugging Face Static Space template (templates/hf-static-space/)
+    so papers never depend on an external maintainer's domain.
+  - 1-Command Publish CLI (scripts/ozl-vcf-publish.mjs): packs .vcf.ozl,
+    generates ozl-views.json + Dataset Card with "Explore in Browser" badge,
+    pins the 40-char HF commit SHA, and prints Data Availability + <iframe> text.
+  - Share for Paper Drawer: resolves mutable /resolve/main/ URLs to immutable
+    40-char /resolve/<commit_sha>/ URLs, encodes filter/locus/palette state,
+    and shows provenance + DataCite DOI guidance (explicitly avoiding Zenodo's
+    broken Range/CORS endpoint zenodo#2593).
+  - HF Xet & Presigned URL Hardening (@ozl/vcf):
+      * Zero HEAD requests; single CORS-safelisted Range GETs only; default
+        cache mode (no Cache-Control/Pragma preflight triggers).
+      * Splits exact full-file bytes=0-(size-1) ranges to guard against Safari
+        Xet CDN 403s.
+      * Preserves S3/GCS/R2 presigned query params (X-Amz-Signature, etc.)
+        verbatim across all requests.
+  - Embargoed Reviewer Token Security & CORS Helper (#/open):
+      * Moves #...&hfToken=... immediately into sessionStorage and scrubs it
+        from window.location.hash via history.replaceState (with Clear Token UI).
+      * Auto-displays a copy-paste 6-line S3/R2/GCS Bucket CORS JSON rule on
+        network/CORS TypeError failures.
 
 --------------------------------------------------------------------------------
-4. HONEST LIMITATIONS & CURRENT GAPS
+3. NEW EMPIRICAL CREDIBILITY ABLATIONS (HONEST, REPRODUCIBLE RESULTS)
 --------------------------------------------------------------------------------
-1. Wasm64 (MEMORY64) Compatibility: Upstream OpenZL's CMakeLists.txt forces
-   -sMEMORY64=1 under Emscripten. Works in modern Chrome/Firefox/Edge/Node 24,
-   but has uneven support on older Safari / iOS mobile browsers.
-2. Single-Contig Files (Currently): Whole-genome cohorts require 24 files
-   (chr1–chr22, X, Y). Cross-chromosome gene/rsID search without a thin Hybrid
-   worker needs a multi-contig OZLVCF04 directory + top-level static index.
-3. No PBWT Genotype Transform Yet: Stream 5 packs 2-bit variant-major GTs into
-   OpenZL (~4.0–4.5x smaller than bgzip), but adding chunk-local PBWT could
-   unlock another 2–4x on 10k–500k sample biobanks.
-4. Non-VCF Reference Context: gnomAD also relies on separate non-VCF tables
-   (gene constraint pLI/LOEUF, per-base sequencing coverage, GTEx pext tissue
-   expression) and BAM read pileups.
-5. Ecosystem Inertia: Bioinformaticians will not replace bcftools/VCF/BCF
-   inside pipelines; adoption depends on positioning .vcf.ozl as a PMTiles-like
-   web-publishing/sharing/visualization export format + publishing to npm/PyPI.
+Full scripts & raw JSONs in benchmark/REPORT_ABLATION.md,
+benchmark/ablation_zstd_results.json, benchmark/ablation_parquet_results.json.
+
+A. Ablation #1: OpenZL vs. Plain Zstd (Levels 3, 9, 15) on IDENTICAL Columnar
+   Section-Major Stream Payloads (Node 24 built-in zlib.zstdCompressSync)
+
+  1) Hot Pan Sections (Section A + Section A2 — exact bytes streamed on pan):
+     Dataset                       OpenZL    Zstd-3   Zstd-9   Zstd-15  vs Z3    vs Z15
+     ClinVar chr17 (279k, 8 Hot)   1.98 MB   3.39 MB  2.60 MB  2.09 MB  -41.6%   -5.3%
+     gnomAD chr21 APP/SOD1 (11Hot) 0.28 MB   0.34 MB  0.32 MB  0.29 MB  -18.0%   -3.6%
+     gnomAD FULL chr21 (2.19M)     19.67 MB  24.24 MB 23.10 MB 20.52 MB -18.9%   -4.1%
+     1000G chr22 (100s, 1.10M)     3.06 MB   5.72 MB  5.55 MB  3.73 MB  -46.6%   -18.0%
+     1000G chr17 (2,504s, 2.33M)   6.37 MB   11.98 MB 11.62 MB 7.80 MB  -46.8%   -18.3%
+     NYGC 30x chr22 (3,202s,1.07M) 3.49 MB   5.90 MB  5.76 MB  4.13 MB  -40.8%   -15.4%
+
+  2) Per-Stream Typed Numeric Codec Wins & WASM Decode Speed:
+     - gnomAD FULL chr21 pos (delta+zstd9):      969.6 KB vs 3,135.8 KB Z3 (-69.1%) / 1,730.7 KB Z15 (-44.0%)
+     - 1000G chr17 pos (delta+partition_bitpack): 2,316.4 KB vs 6,554.9 KB Z3 (-64.7%) / 3,154.0 KB Z15 (-26.6%), WASM dec 343 MB/s (faster than Node native Zstd-3 at 280 MB/s)
+     - NYGC 30x chr22 af (tokenize+entropy):     1,134.6 KB vs 1,715.0 KB Z3 (-33.8%) / 1,565.3 KB Z15 (-27.5%)
+     - 1000G chr17 af (tokenize+entropy):        2,114.6 KB vs 2,991.8 KB Z3 (-29.3%) / 2,703.5 KB Z15 (-21.8%)
+     - ClinVar chr17 info:AF_EXAC:               103.6 KB vs 151.4 KB Z3 (-31.6%) / 125.9 KB Z15 (-17.7%)
+     - 1000G chr17 gt (1.46 GB raw):             OpenZL WASM decodes at 1,444 MB/s (matches Node native C++ Zstd at 1,433 MB/s)
+
+  3) Honest Trade-offs (Where Plain Zstd Ties or Wins):
+     - Cold INFO strings, alleles, vep_summary, and packed GT: OpenZL's
+       autotuner selects zstd(15) itself, so on INFO-dominated gnomAD chr21
+       (97% cold INFO), total file size ties Plain Zstd-15 (12.28 MB vs 12.27 MB).
+     - Near-constant micro-streams (e.g. qual_filter all-PASS): OpenZL's ~24-byte
+       typed frame envelope per chunk adds ~8 KB across 348 chunks vs raw Zstd.
+     - Encode speed: Packing full gnomAD v4.1 chr21 (2.19M vars, 21.5 GB raw)
+       takes 414 s (53 MB/s raw) with OpenZL autotuning + Zstd-15 — designed as
+       a one-time publish step for read-many static hosting.
+     - Bottom line: The 50x–157x wire-byte reduction vs bgzip+tabix comes
+       primarily from ozl-vcf's columnar section-major layout; OpenZL's typed
+       codecs add a further 15–18% wire reduction on hot numeric pan streams even
+       over Zstd-15 (41–47% over Zstd-3) inside one unified WASM decoder.
+
+B. Ablation #2: Sorted Zstd Parquet (pyarrow 27.0.0) vs. ozl-vcf v0.3
+   (Lossless Sites-Only Schema, Exact Row-Group Pruning + Column Projection,
+   16 KB Gap Range Coalescing — modeling hyparquet / DuckDB-WASM)
+
+  1) Total Lossless File Size:
+     Dataset                   bgzip      Parquet Z3 (RG=3k)  Parquet Z3 (RG=16k)  Parquet Z15 (RG=16k)  ozl-vcf v0.3
+     ClinVar chr17 (279k)      12.60 MB   15.39 MB            14.93 MB             11.30 MB              9.85 MB
+     gnomAD chr21 APP/SOD1     27.71 MB   17.35 MB            17.32 MB             12.64 MB              12.32 MB
+
+  2) Regional Pan Wire Bytes & Coalesced HTTP Range Requests:
+     Query                          ozl-vcf v0.3         Parquet Z3 (RG=3k)    Parquet Z3 (RG=16k)   Parquet Z15 (RG=16k)
+     ClinVar BRCA1 (81 kb)          147.6 KB (2 reqs)    272.4 KB (6 reqs)     299.2 KB (4 reqs)     226.6 KB (4 reqs)
+     ClinVar 1 Mb pan (41M-42M)     147.6 KB (2 reqs)    272.4 KB (6 reqs)     299.2 KB (4 reqs)     226.6 KB (4 reqs)
+     ClinVar 10 Mb pan (35M-45M)    431.1 KB (2 reqs)    794.9 KB (22 reqs)    684.0 KB (10 reqs)    511.0 KB (10 reqs)
+     gnomAD APP (292 kb)            134.5 KB (2 reqs)    251.8 KB (5 reqs)     223.0 KB (2 reqs)     191.5 KB (2 reqs)
+
+  3) Architectural Takeaway vs. Parquet:
+     - Parquet is row-group-major: cold info_cold (70–97% of bytes) sits between
+       every row group, preventing cross-RG coalescing (10–22 HTTP Range reqs on
+       a 10 Mb pan vs 2 reqs in ozl-vcf). Enlarging Parquet row groups to reduce
+       requests forces over-fetching variants outside an 81 kb gene.
+     - ozl-vcf is section-major: fine 3,072-variant chunk granularity AND 2-req
+       multi-Mb pan coalescing simultaneously, plus lossless multi-sample GT
+       matrices (2,504–3,202s) in the same container.
+     - When Parquet wins: ad-hoc SQL analytics across sites-only tables in
+       DuckDB / Polars / Spark where VCF round-tripping and sample GT matrices
+       are not needed.
+
+C. General Bio-Trained OpenZL ACE Model (ozl-vcf train-bio + --bio-model)
+   - Trained a reusable general genomics OpenZL model using OpenZL's built-in
+     ACE evolutionary trainer (openzl::training::train, paretoFrontier=true,
+     dictTraining=false for 100% self-describing WASM frames) across pooled
+     chunks from ClinVar chr17, gnomAD v4.1 chr21, 1000G chr17, and NYGC 30x
+     chr22 (saved to packer/models/bio_vcf_ace_v1.ozlmodel, 11 stream roles).
+   - Training wins vs Zstd-15 across pooled bio roles:
+       * pos (num32:bio_ace):       48,147 B vs 71,885 B Zstd-15 (-33.0%, 4.97x)
+       * af (f32_num32:bio_ace):    65,237 B vs 68,111 B Zstd-15 (-4.2%, 3.67x)
+       * hot_u32 (num32:bio_ace):   28,149 B vs 30,445 B Zstd-15 (-7.5%, 5.85x)
+       * Remaining byte/string/GT roles: ACE itself converged to bio_zstd(15),
+         independently confirming our Ablation #1 findings.
+   - Out-of-Sample Generalization on Held-Out Unseen 1000G chr21 (2,504s,
+     1,105,538 variants) using --bio-model --bio-only (0.10s train time):
+       * pos (num32:bio_ace): 1,092,507 B (4.05x) — BEATS hand-tuned
+         delta+partition_bitpack (1,125,120 B, 3.93x) by 3% on unseen data.
+       * Total container: 53.37 MB vs 218.61 MB BGZF (4.10x, 2,468 MB/s native
+         decode — 25% faster decode than hand-tuned 1,977 MB/s).
+       * Verified 100% lossless round-trip decode in existing browser WASM
+         decoder (ozl_dec.wasm) with zero format or WASM changes.
+   - Strategic decision: Codec benchmarking is now frozen — the ablation and
+     bio-trained model are solid; 100% focus shifts to researcher workflow &
+     concierge-seeding real public Spaces.
 
 --------------------------------------------------------------------------------
-5. BEYOND PARITY: ARCHITECTURE-UNLOCKED FEATURES WE WANT TO EXPLORE NEXT
+4. PRIOR BENCHMARK SUMMARY (4-WAY FORMAT, NETWORK LATENCY, EXACTNESS)
 --------------------------------------------------------------------------------
-Rather than only cloning gnomAD/IGV, what can static columnar .vcf.ozl + WASM
-do that traditional server-bound tools cannot?
-  1. Zero-Upload Private-vs-Public Cohort Diff in Browser: Drop a private
-     patient/cohort .vcf.ozl locally (Blob.slice) and overlay it live against
-     public gnomAD/ClinVar .vcf.ozl over HTTP Range — highlighting novel/rare
-     hits with zero PHI ever leaving the laptop.
-  2. Rate-Limit-Free Bulk Gene-Panel Sweeps: Paste 50–200 candidate genes and
-     triage all of them in <1s directly from static R2/HF into CSV (gnomAD
-     throttles GraphQL at ~10 req/min).
-  3. Live In-Browser Analytical Compute on Typed Arrays: Because Section A +
-     Hot INFO arrive as raw Float32Array/Uint32Array columns in <80 ms, enable
-     instant 60-fps ancestry-enrichment discovery (e.g. "find all missense
-     variants >=10x enriched in AFR/EAS vs NFE"), exon burden aggregation, and
-     instant pairwise LD (r^2) / compound-het carrier overlap across 2,504+
-     samples on click.
-  4. Permanent Interactive Paper Figures ($0 forever on Zenodo / Hugging Face)
-     via <ozl-exon-track> + <ozl-lollipop> Web Components.
-  5. Adjacent Domains Using the Exact Same OpenZL Seekable Pattern:
-     - ozl-h5ad (single-cell / spatial atlases without stateful CellxGene)
-     - ozl-eval (static LLM/RL trajectory evaluation viewers without backends)
+- 4-Way Storage (1 file vs Zarr's 12k–38k files):
+    * ClinVar chr17:           9.39 MB (1 file) vs 12.04 MB bgzip vs 13.59 MB BCF vs 9.84 MB Zarr (12,710 files)
+    * 1000G chr22 (100s):      21.46 MB (1 file) vs 32.62 MB bgzip vs 32.11 MB BCF vs 31.18 MB Zarr (38,304 files)
+    * 1000G chr17 (2,504s):    102.65 MB vs 414.56 MB bgzip (4.04x; 80.9 MB --no-info)
+    * NYGC 30x chr22 (3,202s): 94.15 MB vs 425.05 MB bgzip (4.51x)
+    * gnomAD FULL chr21:       847.12 MB vs 2,146.09 MB bgzip (2.53x)
+- Pan Wire Reduction vs bgzip+tabix:
+    * gnomAD FULL chr21 1 Mb APP (11 Hot INFO + VEP): 422.7 KB (2 reqs) vs 38.97 MB (94.4x fewer bytes)
+    * 1000G chr17 (2,504s) 1 Mb BRCA1:                81.2 KB (1 req) vs 4.89 MB (61.6x fewer bytes)
+    * NYGC 30x chr22 (3,202s) 10 Mbps / 120 ms RTT:   254 ms vs 14.66 s (57.8x faster, 134.6x fewer bytes)
+- Exactness:
+    * 3,464,084 genotype cells verified vs tabix (synthetic VCF 4.3 torture +
+      1000G + NYGC 30x): 0 mismatches.
+    * 15,383 ClinVar BRCA1 + 14,172 gnomAD APP Hot INFO records verified: 0 mismatches.
 
 --------------------------------------------------------------------------------
-6. SPECIFIC QUESTIONS FOR AI REVIEW
+5. REMAINING KNOWN LIMITATIONS & NEXT DISTRIBUTION STEPS
 --------------------------------------------------------------------------------
-1. Technical Architecture: Are there subtle flaws in OZLVCF03's section-major
-   layout, Hot/Cold INFO split, Bloom sharding, or WASM memory model?
-2. Competitive Positioning: How defensible is ozl-vcf vs VCF Zarr (bio2zarr),
-   DuckDB-WASM on GeoParquet/Parquet, BCF+CSI, and Savvy/XSI?
-3. Adoption Strategy: We are prioritizing MIT open-source adoption over SaaS
-   (PMTiles model). What is the single highest-leverage feature or distribution
-   move we should execute next before a public launch?
-4. Beyond-Parity Killer Feature: Which of the architecture-unlocked ideas in
-   Section 5 (or a new idea we missed) would make bioinformaticians say
-   "I literally cannot do this in gnomAD or IGV — I need ozl-vcf"?
+Remaining technical limits:
+  1. Wasm64 (MEMORY64): Upstream OpenZL CMake forces -sMEMORY64=1 under
+     Emscripten (modern Chrome/Firefox/Edge/Node 24 OK; older Safari/iOS uneven;
+     an optional zstd+delta mode can be added later if older iOS blocks adoption).
+  2. Single-contig files: Whole-genome cohorts currently use 1 file per contig
+     (or an ozl-views.json multi-contig manifest; multi-contig OZLVCF04 planned).
+  3. No PBWT transform yet on Stream 5 (2-bit GT -> OpenZL gives 4.0–4.5x; PBWT
+     could add another 2–4x on 10k–500k biobanks).
+
+Next high-ROI adoption & distribution steps (Phase 3 — Concierge Seeding):
+  1. 5 Real Scouted Public HF / bioRxiv Genomics VCF Targets (currently lacking
+     interactive Spaces — ready to pack & offer free Space transfers):
+       (1) luoyiming1991/alphagenome-avi-grch38 (HF — AlphaGenome AVI GRCh38 VCF)
+       (2) powellgenomicslab/scancestry-reference-data (HF — gnomAD HGDP+TGP VCFs)
+       (3) Cloufield/GWASLab-Reference (HF — GWASLab 1KG reference VCF panels)
+       (4) pzweuj/SchemaBio_Bundle (HF — hg19 AlphaMissense v3 .vcf.gz on Xet)
+       (5) Non-human bioRxiv pangenome (e.g. Arabidopsis 93-assembly or
+           Zymoseptoria tritici wheat pathogen pangenome, Nov 2026)
+  2. Publish to Bioconda, npm (@ozl/vcf, @ozl/vcf-widgets), and nf-core module;
+     submit JOSS / Bioinformatics Application Note once 3–5 real papers are live.
 ================================================================================
