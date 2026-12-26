@@ -5,10 +5,10 @@
   "description": "Zero-dependency interactive genomics visualization widgets (SVG/Canvas + Web Components + React) for @ozl/vcf",
   "repository": {
     "type": "git",
-    "url": "https://github.com/seanyang0813/ozl-vcf.git",
+    "url": "https://github.com/seanyang0813/vcfdrop.git",
     "directory": "packages/ozl-vcf-widgets"
   },
-  "homepage": "https://github.com/seanyang0813/ozl-vcf",
+  "homepage": "https://github.com/seanyang0813/vcfdrop",
   "keywords": ["vcf", "genomics", "visualization", "web-components", "react", "lollipop", "openzl"],
   "type": "module",
   "main": "./dist/index.js",

@@ -176,8 +176,8 @@ export function App() {
             navigate('#/');
           }}
         >
-          <span className="gn-brand-name">ozl-vcf</span>
-          <span className="gn-brand-tag">v0.3</span>
+          <span className="gn-brand-name">vcfdrop</span>
+          <span className="gn-brand-tag">v0.4</span>
         </a>
 
         {showNavSearch && (
@@ -247,7 +247,7 @@ export function App() {
               navigate('#/open');
             }}
           >
-            Open .vcf.ozl
+            Open URL / File
           </a>
           <a
             href="#/benchmarks"

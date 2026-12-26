@@ -36,7 +36,7 @@ jobs:
           npm run build
 
   build-packer-cli:
-    name: Build Pure C++17 + libzstd ozl-vcf CLI (Linux)
+    name: Build Pure C++17 + libzstd vcfdrop CLI (Linux)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +44,9 @@ jobs:
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build zlib1g-dev libzstd-dev
 
-      - name: Build ozl-vcf CLI
+      - name: Build vcfdrop CLI
         run: |
           cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build packer/build -j "$(nproc)"
-          ls -lh ./packer/build/ozl-vcf
-          ./packer/build/ozl-vcf --help || true
+          ls -lh ./packer/build/vcfdrop ./packer/build/ozl-vcf
+          ./packer/build/vcfdrop --help || true

@@ -5,10 +5,10 @@
   "description": "Zero-backend seekable RFC 8878 Zstd VCF HTTP Range reader, universal in-browser packer, and rsID Bloom search",
   "repository": {
     "type": "git",
-    "url": "https://github.com/seanyang0813/ozl-vcf.git",
+    "url": "https://github.com/seanyang0813/vcfdrop.git",
     "directory": "packages/ozl-vcf"
   },
-  "homepage": "https://github.com/seanyang0813/ozl-vcf",
+  "homepage": "https://github.com/seanyang0813/vcfdrop",
   "keywords": ["vcf", "genomics", "bioinformatics", "zstd", "wasm", "http-range", "gnomad", "clinvar"],
   "type": "module",
   "main": "./dist/index.js",

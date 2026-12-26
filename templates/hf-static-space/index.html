@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Interactive Genomic Figure — ozl-vcf Static Space</title>
+    <title>Interactive Genomic Figure — vcfdrop Static Space</title>
     <style>
       html, body {
         margin: 0;
@@ -40,21 +40,21 @@
     <div class="bar">
       <div>
         <strong id="space-title">Interactive Supplementary Figure</strong>
-        <span style="color: #94a3b8; margin-left: 8px">Zero-backend static viewer powered by ozl-vcf (MIT)</span>
+        <span style="color: #94a3b8; margin-left: 8px">Zero-backend static viewer powered by vcfdrop (MIT)</span>
       </div>
       <div>
         <a id="open-full" href="#" target="_blank" rel="noopener">Open Full Screen ↗</a>
       </div>
     </div>
-    <iframe id="viewer" title="Interactive ozl-vcf Figure"></iframe>
+    <iframe id="viewer" title="Interactive vcfdrop Figure"></iframe>
 
     <script>
       // ── Configure these constants for your lab's manuscript (pin exact 40-char HF commit SHA!) ──
       const CONFIG = {
         title: 'Interactive Genomic Figure (Replace with Your Paper Title)',
-        viewerBase: 'https://seanyang0813.github.io/ozl-vcf/',
+        viewerBase: 'https://seanyang0813.github.io/vcfdrop/',
         // Pin /resolve/<40-char-commit-sha>/... so future repo edits never mutate a published figure:
-        datasetUrl: 'https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<40-char-commit-sha>/cohort.vcf.ozl',
+        datasetUrl: 'https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<40-char-commit-sha>/cohort.zvcf',
         viewsUrl: '', // Optional: https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<sha>/ozl-views.json
         gff3Url: '',  // Optional: https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<sha>/genes.gff3
         start: 1,

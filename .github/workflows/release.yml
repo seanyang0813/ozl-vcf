@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build-cli:
-    name: Build ozl-vcf (${{ matrix.target }})
+    name: Build vcfdrop (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
@@ -37,26 +37,27 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install cmake ninja zstd
 
-      - name: Build ozl-vcf binary
+      - name: Build vcfdrop binary
         run: |
           cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build packer/build -j 4
-          strip packer/build/ozl-vcf || true
-          ls -lh packer/build/ozl-vcf
+          strip packer/build/vcfdrop || true
+          ls -lh packer/build/vcfdrop packer/build/ozl-vcf
 
       - name: Package tarball & checksum
         run: |
           mkdir -p dist-release
-          cp packer/build/ozl-vcf LICENSE README.md dist-release/
-          tar -czf "ozl-vcf-${{ matrix.target }}.tar.gz" -C dist-release ozl-vcf LICENSE README.md
-          shasum -a 256 "ozl-vcf-${{ matrix.target }}.tar.gz" > "ozl-vcf-${{ matrix.target }}.tar.gz.sha256"
+          cp packer/build/vcfdrop LICENSE README.md dist-release/
+          ln -sf vcfdrop dist-release/ozl-vcf
+          tar -czf "vcfdrop-${{ matrix.target }}.tar.gz" -C dist-release vcfdrop ozl-vcf LICENSE README.md
+          shasum -a 256 "vcfdrop-${{ matrix.target }}.tar.gz" > "vcfdrop-${{ matrix.target }}.tar.gz.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ozl-vcf-${{ matrix.target }}
+          name: vcfdrop-${{ matrix.target }}
           path: |
-            ozl-vcf-${{ matrix.target }}.tar.gz
-            ozl-vcf-${{ matrix.target }}.tar.gz.sha256
+            vcfdrop-${{ matrix.target }}.tar.gz
+            vcfdrop-${{ matrix.target }}.tar.gz.sha256
 
   publish-release:
     needs: build-cli
@@ -74,6 +75,6 @@ jobs:
         run: |
           gh release create "${TAG_NAME}" artifacts/* \
             --repo "${{ github.repository }}" \
-            --title "ozl-vcf ${TAG_NAME}" \
-            --notes "Prebuilt standalone \`ozl-vcf\` C++17 + libzstd (OZLVCF04 RFC 8878 Zstd + --sites-only Pile B) CLI binaries for Linux x86_64 and macOS arm64. Install with: \`curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh\`" \
+            --title "vcfdrop ${TAG_NAME}" \
+            --notes "Prebuilt standalone \`vcfdrop\` (with \`ozl-vcf\` alias) C++17 + libzstd (OZLVCF04 RFC 8878 Zstd + --sites-only Pile B) CLI binaries for Linux x86_64 and macOS arm64. Install with: \`curl -fsSL https://raw.githubusercontent.com/seanyang0813/vcfdrop/main/scripts/install.sh | sh\`" \
             --latest || gh release upload "${TAG_NAME}" artifacts/* --repo "${{ github.repository }}" --clobber

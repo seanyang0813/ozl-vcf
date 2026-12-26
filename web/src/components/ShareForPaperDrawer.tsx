@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { resolveHuggingFaceCommitUrl } from '@ozl/vcf';
 import type { AfBucketId, ImpactCategory, PaletteMode } from '@ozl/vcf-widgets';
 
-export const PERMANENT_VIEWER_BASE = 'https://seanyang0813.github.io/ozl-vcf/';
+export const PERMANENT_VIEWER_BASE = 'https://seanyang0813.github.io/vcfdrop/';
 
 export interface ShareForPaperProps {
   sourceUrl: string;
@@ -84,7 +84,7 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
 
   const permanentLink = useMemo(() => {
     const targetUrl = isLocal
-      ? 'https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<40-char-commit-sha>/cohort.vcf.ozl'
+      ? 'https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<40-char-commit-sha>/cohort.zvcf'
       : pinnedUrl;
     const sp = new URLSearchParams();
     sp.set('url', targetUrl);
@@ -109,7 +109,7 @@ export function ShareForPaperDrawer(props: ShareForPaperProps) {
     const shaPart = commitSha ? ` pinned to immutable commit ${commitSha.slice(0, 12)}` : '';
     return (
       `Interactive variant data for ${contig}:${start.toLocaleString()}-${end.toLocaleString()} are archived in the open, ` +
-      `seekable .vcf.ozl container format (OZLVCF0${containerVersion ?? 3})${shaPart}${doiPart} and can be explored ` +
+      `seekable vcfdrop Zstd container format (.zvcf / .vcf.ozl, OZLVCF0${containerVersion ?? 4})${shaPart}${doiPart} and can be explored ` +
       `directly in any modern web browser without backend servers or bulk downloads at: ${permanentLink} ` +
       `(or self-hosted as a static Hugging Face Space alongside the dataset).`
     );

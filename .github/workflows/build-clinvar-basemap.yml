@@ -32,7 +32,7 @@ jobs:
           (tabix -H work/clinvar.vcf.gz; tabix work/clinvar.vcf.gz "${CONTIG}") | bgzip -c > "work/clinvar_chr${CONTIG}.vcf.gz"
           tabix -p vcf "work/clinvar_chr${CONTIG}.vcf.gz"
 
-      - name: Build pure C++17 + libzstd ozl-vcf CLI
+      - name: Build pure C++17 + libzstd vcfdrop CLI
         run: |
           cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build packer/build -j "$(nproc)"
@@ -40,18 +40,18 @@ jobs:
       - name: Pack OZLVCF04 (RFC 8878 Zstd) with ClinVar Hot INFO sub-streams
         run: |
           CONTIG="${{ inputs.contig || '17' }}"
-          ./packer/build/ozl-vcf pack "work/clinvar_chr${CONTIG}.vcf.gz" \
-            -o "work/clinvar_grch38_chr${CONTIG}.vcf.ozl" \
+          ./packer/build/vcfdrop pack "work/clinvar_chr${CONTIG}.vcf.gz" \
+            -o "work/clinvar_grch38_chr${CONTIG}.zvcf" \
             --zstd-level 12 --chunk-size 4096 --bloom-bits 18 --bloom-shards 16 --threads 4 \
             --hot-info "CLNSIG,CLNREVSTAT,CLNDN,GENEINFO,MC,CLNVC,RS,AF_ESP" \
             --benchmark-json "work/clinvar_grch38_chr${CONTIG}.bench.json"
-          ls -lh "work/clinvar_grch38_chr${CONTIG}.vcf.ozl"
+          ls -lh "work/clinvar_grch38_chr${CONTIG}.zvcf"
 
       - name: Upload artifact (or push to Hugging Face / R2 when secrets configured)
         uses: actions/upload-artifact@v4
         with:
-          name: clinvar-grch38-ozl
+          name: clinvar-grch38-zvcf
           path: |
-            work/clinvar_grch38_chr*.vcf.ozl
+            work/clinvar_grch38_chr*.zvcf
             work/clinvar_grch38_chr*.bench.json
           retention-days: 14

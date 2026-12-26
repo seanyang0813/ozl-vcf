@@ -1,33 +1,33 @@
-# ozl-vcf (v0.4 · Pure RFC 8878 Zstd + `@ozl/vcf-widgets`)
+# vcfdrop (v0.4 · Pure RFC 8878 Zstd + `@ozl/vcf-widgets`)
 
-**MIT Licensed · Zero-Backend Seekable Zstd VCF Index (`.vcf.ozl`) · Zero-CLI Browser Packer & Illustrator SVG Paper Figure Studio**
+**MIT Licensed · Drop a VCF, Get Zero-Backend Interactive Paper Figures & Illustrator SVGs (`.zvcf` / `.vcf.ozl`)**
 
-Turn any VCF (non-human pan-genomes, crops/plants, pathogens, model organisms, ancient DNA, or human summary/method callsets like gnomAD & ClinVar) into a **single static `.vcf.ozl` companion web index** hosted on **Hugging Face Datasets (with a free DataCite DOI)**, **Cloudflare R2**, **S3**, or **local disk** — with **8 KB pure-JS Zstd viewing** (Chrome, Safari, iOS, Firefox; zero Wasm64), **zero-CLI in-browser `.vcf.ozl` packing** with **Pile B (`--sites-only`) patient genotype stripping**, **50 GB+ local `.vcf.gz` + `.tbi` gene seeking**, Illustrator-ready **Publication SVG export**, and **pinned commit-SHA paper links**.
+Turn any VCF (non-human pan-genomes, crops/plants, pathogens, model organisms, ancient DNA, or human summary/method callsets like gnomAD & ClinVar) into a **single static `.zvcf` (or `.vcf.ozl`) companion web index** hosted on **Hugging Face Datasets (with a free DataCite DOI)**, **Cloudflare R2**, **S3**, or **local disk** — with **8 KB pure-JS Zstd viewing** (Chrome, Safari, iOS, Firefox; zero Wasm64), **zero-CLI in-browser `.zvcf` packing** with **Pile B (`--sites-only`) patient genotype stripping**, **50 GB+ local `.vcf.gz` + `.tbi` gene seeking**, Illustrator-ready **Publication SVG export**, and **pinned commit-SHA paper links**.
 
-- **Permanent Static Viewer (GitHub Pages, \$0):** https://seanyang0813.github.io/ozl-vcf/ (live Cloud Run demo with full mounted datasets: https://ozl-vcf-demo-1062625120557.us-west1.run.app)
+- **Permanent Static Viewer (GitHub Pages, \$0):** https://seanyang0813.github.io/vcfdrop/#/studio (live Cloud Run demo with full mounted datasets: https://ozl-vcf-demo-1062625120557.us-west1.run.app)
   - **`#/studio`** — **Visual Studio** (`@ozl/vcf-widgets`):
-    - **Zero-CLI Local Viewer + In-Browser Packer:** Drop raw `.vcf` / BGZF `.vcf.gz` (up to 150 MB), **or select `.vcf.gz` + `.vcf.gz.tbi` together for instant 50 GB+ local gene seeking via `Blob.slice()`**, or pack `.vcf.ozl` directly in the browser with a 1-click **"Strip patient genotypes (`--sites-only` / Pile B)"** privacy toggle (zero upload, zero CLI!).
+    - **Zero-CLI Local Viewer + In-Browser Packer:** Drop raw `.vcf` / BGZF `.vcf.gz` (up to 150 MB), **or select `.vcf.gz` + `.vcf.gz.tbi` together for instant 50 GB+ local gene seeking via `Blob.slice()`**, or pack `.zvcf` directly in the browser with a 1-click **"Strip patient genotypes (`--sites-only` / Pile B)"** privacy toggle (zero upload, zero CLI!).
     - **Publication Figures:** Journal-width Illustrator SVGs (`89mm`/`136mm`/`180mm`, semantic `<g id="ozl-...">` layers, 1D label de-collision, Okabe-Ito colorblind-safe palette), vector RLE Haplotype SVG export, UTR/CDS + **55 bp NMD-escape** exon tracks, **live Ensembl REST gene lookup** (`GRCh38`/`GRCh37`/`mm39`), bring-your-own `.gff3` tracks, filtered `.vcf` & CSV export, and **Share for Paper** (auto-pins HF commit SHA).
   - **`#/open?url=...&views=...&gff3=...`** — Zero-backend shareable paper viewer (`#hfToken=...` scrubbed immediately into `sessionStorage`; copy-paste Bucket CORS helper; offline local drag-and-drop via `Blob.slice()`)
   - **`#/`** — Live side-by-side comparison against `gnomad.broadinstitute.org`
-- **Pure C++17 + `libzstd` CLI (185 KB binary, 2-second build, zero proprietary deps):**
+- **Pure C++17 + `libzstd` CLI (`vcfdrop`, 185 KB binary, 2-second build, zero proprietary deps; includes `ozl-vcf` alias):**
   ```bash
   # Build in 2 seconds on Linux or macOS (only needs zlib + libzstd)
   cmake -S packer -B packer/build -DCMAKE_BUILD_TYPE=Release && cmake --build packer/build -j
   # Pack full cohort OR privacy-safe Pile B (--sites-only) summary index
-  ./packer/build/ozl-vcf pack cohort.vcf.gz --sites-only --zstd-level 12 -o cohort.sites.vcf.ozl
+  ./packer/build/vcfdrop pack cohort.vcf.gz --sites-only --zstd-level 12 -o cohort.sites.zvcf
   ```
 - **1-Command Prebuilt CLI Install (Linux x86_64 / macOS arm64):**
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/seanyang0813/vcfdrop/main/scripts/install.sh | sh
   ```
-- **1-Command Publish to Hugging Face (Packs `.vcf.ozl` + `ozl-views.json` + Dataset Card + Pinned SHA):** [`scripts/ozl-vcf-publish.mjs`](./scripts/ozl-vcf-publish.mjs)
+- **1-Command Publish to Hugging Face (Packs `.zvcf` + `ozl-views.json` + Dataset Card + Pinned SHA):** [`scripts/vcfdrop-publish.mjs`](./scripts/vcfdrop-publish.mjs)
 - **Transferable Hugging Face Static Space Template (Zero External Domain Dependency):** [`templates/hf-static-space/`](./templates/hf-static-space/)
 - **Open Binary Specification (`OZLVCF04` RFC 8878 Zstd, MIT):** [docs/SPEC.md](./docs/SPEC.md)
 - **Paper Publishing & Self-Hosting Guide (HF DataCite DOI, R2, Offline Clinical):** [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md)
 - **Zero-Build Web Components Embed Example:** [examples/embed-widgets/index.html](./examples/embed-widgets/index.html)
 - **Empirical Codec Ablation (Why v0.4 switched to pure RFC 8878 Zstd + ZigZag delta-varint `pos`):** [benchmark/REPORT_ABLATION.md](./benchmark/REPORT_ABLATION.md) ([zstd JSON](./benchmark/ablation_zstd_results.json), [parquet JSON](./benchmark/ablation_parquet_results.json))
-- **4-Way Format Benchmark (`bgzip+tabix` vs `BCF+CSI` vs `VCF Zarr` vs `ozl-vcf`):** [benchmark/REPORT_V03.md](./benchmark/REPORT_V03.md) ([benchmark/v03_results.json](./benchmark/v03_results.json))
+- **4-Way Format Benchmark (`bgzip+tabix` vs `BCF+CSI` vs `VCF Zarr` vs `vcfdrop`):** [benchmark/REPORT_V03.md](./benchmark/REPORT_V03.md) ([benchmark/v03_results.json](./benchmark/v03_results.json))
 - **5-Chromosome & Network-Latency Report:** [benchmark/REPORT.md](./benchmark/REPORT.md) ([benchmark/results.json](./benchmark/results.json))
 - **License:** [MIT](./LICENSE) (Zstandard is BSD-3-Clause)
 

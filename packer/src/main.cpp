@@ -17,9 +17,9 @@ static std::vector<std::string> split_csv(const std::string& s) {
 
 static void print_usage() {
     std::cerr << "Usage:\n"
-              << "  ozl-vcf pack <input.vcf.gz> -o <output.vcf.ozl> [options]\n\n"
+              << "  vcfdrop pack <input.vcf.gz> -o <output.zvcf> [options]\n\n"
               << "Options:\n"
-              << "  -o <path>                 Output .vcf.ozl file path (required, OZLVCF04 RFC 8878 Zstd)\n"
+              << "  -o <path>                 Output .zvcf (or .vcf.ozl) file path (required, OZLVCF04 RFC 8878 Zstd)\n"
               << "  --sites-only              Privacy-safe Pile B mode: strip 100% of sample IDs & genotypes,\n"
               << "                            auto-computing cohort AC/AN/AF/nhomalt summary totals\n"
               << "  --zstd-level <1..19>      Zstandard compression level (default: 12)\n"
@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
     }
 
     if (opts.input_path.empty() || opts.output_path.empty()) {
-        std::cerr << "Error: both <input.vcf.gz> and -o <output.vcf.ozl> are required.\n";
+        std::cerr << "Error: both <input.vcf.gz> and -o <output.zvcf> are required.\n";
         print_usage();
         return 1;
     }

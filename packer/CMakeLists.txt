@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ozl_vcf_packer LANGUAGES C CXX)
+project(vcfdrop LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,20 +34,25 @@ else()
     add_library(zstd_dep ALIAS libzstd_static)
 endif()
 
-add_executable(ozl-vcf
+add_executable(vcfdrop
     src/main.cpp
     src/vcf_reader.cpp
     src/packer.cpp
 )
 
-target_include_directories(ozl-vcf PRIVATE
+target_include_directories(vcfdrop PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
 
-target_compile_options(ozl-vcf PRIVATE -O3 -Wall -Wextra)
+target_compile_options(vcfdrop PRIVATE -O3 -Wall -Wextra)
 
-target_link_libraries(ozl-vcf PRIVATE
+target_link_libraries(vcfdrop PRIVATE
     zstd_dep
     ZLIB::ZLIB
     Threads::Threads
+)
+
+add_custom_command(TARGET vcfdrop POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E create_symlink vcfdrop $<TARGET_FILE_DIR:vcfdrop>/ozl-vcf
+    COMMENT "Creating backward-compatible ozl-vcf -> vcfdrop symlink"
 )

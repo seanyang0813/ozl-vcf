@@ -1,4 +1,4 @@
-# `.vcf.ozl` Open Binary Container Specification (`OZLVCF04`)
+# `vcfdrop` Open Binary Container Specification (`.zvcf` / `.vcf.ozl` · `OZLVCF04`)
 
 **Status:** Open Specification (MIT / Royalty-Free)  
 **Byte Order:** Little-Endian (`LE`) throughout  
@@ -8,7 +8,7 @@
 ---
 
 ## 1. Design Goals
-A `.vcf.ozl` file packs an entire chromosome VCF (multi-sample cohort **or** sites-only reference such as ClinVar/gnomAD) into a **single immutable derived companion web index** next to archival `.vcf.gz`, optimized for zero-backend browser & CLI access:
+A `.zvcf` (or backward-compatible `.vcf.ozl`) file packs an entire chromosome VCF (multi-sample cohort **or** sites-only reference such as ClinVar/gnomAD) into a **single immutable derived companion web index** next to archival `.vcf.gz`, optimized for zero-backend browser & CLI access:
 
 1. **Column Skipping:** Panning a genomic region fetches only **Section A** (`POS`, `REF/ALT`, `QUAL/FILTER`, `AF`) and optionally selected **Section A2** Hot `INFO` columns — completely skipping `FORMAT/GT` (99% of multi-sample VCFs) and Cold `INFO` QC histograms (97% of gnomAD VCFs).
 2. **Section-Major Coalescing:** Streams of the same access tier across consecutive chunks are laid out contiguously on disk, so multi-megabase scans coalesce into **1–2 HTTP Range requests**.

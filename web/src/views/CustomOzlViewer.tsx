@@ -650,7 +650,7 @@ export function CustomOzlViewer() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".ozl,.vcf.ozl"
+          accept=".zvcf,.ozl,.vcf.ozl"
           style={{ display: 'none' }}
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -670,10 +670,10 @@ export function CustomOzlViewer() {
             cursor: 'pointer',
           }}
         >
-          Browse / Drop Local .vcf.ozl
+          Browse / Drop Local .zvcf / .vcf.ozl
         </button>
         <div style={{ flex: '1 0 100%', fontSize: 11.5, color: '#64748b' }}>
-          Zero-backend paper sharing: host any <code>.vcf.ozl</code> on{' '}
+          Zero-backend paper sharing: host any <code>.zvcf</code> or <code>.vcf.ozl</code> on{' '}
           <strong>Hugging Face Datasets</strong> (mints a free <strong>DataCite DOI</strong> per revision; pin{' '}
           <code>/resolve/&lt;commit_sha&gt;/</code>) or <strong>Cloudflare R2</strong> (CORS + single-range GET). Supports{' '}
           <code>?gff3=</code>, <code>?views=</code>, and private reviewer tokens via <code>&amp;hfToken=</code>.
