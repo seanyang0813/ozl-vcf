@@ -3,10 +3,17 @@ import {
   renderAfSpectrum,
   renderAncestryComparison,
   renderConsequenceBar,
+  renderExonTrack,
   renderGenotypeCanvas,
   renderVariantLollipop,
 } from './svg-renderers.js';
-import { extractVisualVariants, type AfBucketId, type ImpactCategory, type VisualVariant } from './types.js';
+import {
+  extractVisualVariants,
+  type AfBucketId,
+  type GeneModel,
+  type ImpactCategory,
+  type VisualVariant,
+} from './types.js';
 
 /**
  * Zero-dependency Web Component:
@@ -16,12 +23,32 @@ export class OzlLollipopElement extends HTMLElement {
   static observedAttributes = ['src', 'start', 'end', 'wasm-url'];
   private variants: VisualVariant[] = [];
 
+  set data(opts: {
+    variants: VisualVariant[];
+    regionStart: number;
+    regionEnd: number;
+    selectedPos?: number | null;
+    height?: number;
+  }) {
+    this.variants = opts.variants;
+    renderVariantLollipop(this, {
+      ...opts,
+      onSelectVariant: (v) => {
+        this.dispatchEvent(new CustomEvent('ozl-select-variant', { detail: v, bubbles: true }));
+        this.dispatchEvent(new CustomEvent('variant-select', { detail: v, bubbles: true }));
+      },
+      onBrushRange: (start, end) => {
+        this.dispatchEvent(new CustomEvent('ozl-brush-range', { detail: { start, end }, bubbles: true }));
+      },
+    });
+  }
+
   connectedCallback(): void {
-    void this.load();
+    if (this.getAttribute('src')) void this.load();
   }
 
   attributeChangedCallback(): void {
-    if (this.isConnected) void this.load();
+    if (this.isConnected && this.getAttribute('src')) void this.load();
   }
 
   async load(): Promise<void> {
@@ -46,6 +73,7 @@ export class OzlLollipopElement extends HTMLElement {
         regionStart: s,
         regionEnd: e,
         onSelectVariant: (v) => {
+          this.dispatchEvent(new CustomEvent('ozl-select-variant', { detail: v, bubbles: true }));
           this.dispatchEvent(new CustomEvent('variant-select', { detail: v, bubbles: true }));
         },
         onBrushRange: (ns, ne) => {
@@ -59,37 +87,59 @@ export class OzlLollipopElement extends HTMLElement {
   }
 }
 
+export class OzlExonTrackElement extends HTMLElement {
+  set data(opts: { gene: GeneModel; regionStart: number; regionEnd: number; height?: number }) {
+    renderExonTrack(this, {
+      ...opts,
+      onSelectExon: (start, end, exonNumber) => {
+        this.dispatchEvent(new CustomEvent('ozl-select-exon', { detail: { start, end, exonNumber }, bubbles: true }));
+      },
+    });
+  }
+}
+
 export class OzlAfSpectrumElement extends HTMLElement {
   private active: AfBucketId = 'all';
-  setVariants(variants: VisualVariant[]): void {
+  set data(opts: { variants: VisualVariant[]; activeBucket: AfBucketId }) {
+    this.active = opts.activeBucket;
     renderAfSpectrum(this, {
-      variants,
+      variants: opts.variants,
       activeBucket: this.active,
       onSelectBucket: (b) => {
         this.active = b;
-        this.setVariants(variants);
+        this.dispatchEvent(new CustomEvent('ozl-select-bucket', { detail: b, bubbles: true }));
         this.dispatchEvent(new CustomEvent('af-filter', { detail: b, bubbles: true }));
       },
     });
+  }
+  setVariants(variants: VisualVariant[]): void {
+    this.data = { variants, activeBucket: this.active };
   }
 }
 
 export class OzlConsequenceBarElement extends HTMLElement {
   private active: ImpactCategory | 'all' = 'all';
-  setVariants(variants: VisualVariant[]): void {
+  set data(opts: { variants: VisualVariant[]; activeCategory: ImpactCategory | 'all' }) {
+    this.active = opts.activeCategory;
     renderConsequenceBar(this, {
-      variants,
+      variants: opts.variants,
       activeCategory: this.active,
       onSelectCategory: (c) => {
         this.active = c;
-        this.setVariants(variants);
+        this.dispatchEvent(new CustomEvent('ozl-select-category', { detail: c, bubbles: true }));
         this.dispatchEvent(new CustomEvent('category-filter', { detail: c, bubbles: true }));
       },
     });
   }
+  setVariants(variants: VisualVariant[]): void {
+    this.data = { variants, activeCategory: this.active };
+  }
 }
 
 export class OzlAncestryBarsElement extends HTMLElement {
+  set variant(v: VisualVariant) {
+    renderAncestryComparison(this, v);
+  }
   setVariant(v: VisualVariant): void {
     renderAncestryComparison(this, v);
   }
@@ -104,6 +154,7 @@ export class OzlGenotypeStripElement extends HTMLElement {
 export function registerOzlWidgets(): void {
   if (typeof customElements === 'undefined') return;
   if (!customElements.get('ozl-lollipop')) customElements.define('ozl-lollipop', OzlLollipopElement);
+  if (!customElements.get('ozl-exon-track')) customElements.define('ozl-exon-track', OzlExonTrackElement);
   if (!customElements.get('ozl-af-spectrum')) customElements.define('ozl-af-spectrum', OzlAfSpectrumElement);
   if (!customElements.get('ozl-consequence-bar')) customElements.define('ozl-consequence-bar', OzlConsequenceBarElement);
   if (!customElements.get('ozl-ancestry-bars')) customElements.define('ozl-ancestry-bars', OzlAncestryBarsElement);

@@ -3,14 +3,20 @@ import { OzlVcfReader, type QueryTelemetry, type StreamName } from '@ozl/vcf';
 import {
   AlleleFrequencySpectrum,
   AncestryComparisonChart,
+  CANONICAL_GENES,
   CATEGORY_META,
+  ClinvarOverlayTrack,
   ConsequenceBreakdownBar,
+  GeneExonTrack,
   GenotypeHaplotypeStrip,
+  ParsedInfoPanel,
   VariantDensityBrush,
   VariantLollipopTrack,
+  exportVariantsToCsv,
   extractVisualVariants,
   filterVisualVariants,
   type AfBucketId,
+  type GeneModel,
   type ImpactCategory,
   type VisualVariant,
 } from '@ozl/vcf-widgets';
@@ -24,6 +30,8 @@ interface StudioPreset {
   defaultStart: number;
   defaultEnd: number;
   hotStreams: string[];
+  geneModel?: GeneModel;
+  clinvarOverlayUrl?: string;
 }
 
 function getDataBase(): string {
@@ -50,7 +58,6 @@ function fmtAf(af: number): string {
 function pickDefaultVariant(variants: VisualVariant[], presetId: string): VisualVariant | null {
   if (variants.length === 0) return null;
   if (presetId === 'gnomad') {
-    // Prefer a missense/pLoF variant with multiple non-zero ancestries for a rich ancestry chart
     const enriched = variants.find((v) => {
       if (!v.ancestryAf) return false;
       const vals = Object.values(v.ancestryAf).filter((x): x is number => typeof x === 'number' && x > 0);
@@ -71,7 +78,6 @@ function pickDefaultVariant(variants: VisualVariant[], presetId: string): Visual
     if (lp) return lp;
   }
   if (presetId === '1kgp3') {
-    // Pick a polymorphic variant (5%–45% AF) so 2,504-sample Canvas shows vivid 0|0, 0|1, 1|1 mix
     const poly = variants.find((v) => v.af >= 0.05 && v.af <= 0.45);
     if (poly) return poly;
   }
@@ -79,13 +85,14 @@ function pickDefaultVariant(variants: VisualVariant[], presetId: string): Visual
 }
 
 const EMBED_HTML_SNIPPET = `<!-- Zero-build static HTML using @ozl/vcf + @ozl/vcf-widgets Web Components -->
+<ozl-exon-track id="exons"></ozl-exon-track>
 <ozl-lollipop id="lollipop"></ozl-lollipop>
 <ozl-af-spectrum id="spectrum"></ozl-af-spectrum>
 <ozl-ancestry-bars id="ancestry"></ozl-ancestry-bars>
 
 <script type="module">
   import { OzlVcfReader } from '@ozl/vcf';
-  import { extractVisualVariants, registerOzlWidgets } from '@ozl/vcf-widgets';
+  import { CANONICAL_GENES, extractVisualVariants, registerOzlWidgets } from '@ozl/vcf-widgets';
   registerOzlWidgets();
 
   const reader = await OzlVcfReader.open('https://huggingface.co/datasets/.../chr21.vcf.ozl');
@@ -94,33 +101,28 @@ const EMBED_HTML_SNIPPET = `<!-- Zero-build static HTML using @ozl/vcf + @ozl/vc
   ]);
   const visual = extractVisualVariants(variants);
 
+  document.getElementById('exons').data = { gene: CANONICAL_GENES.APP_GRCh38, regionStart: 25880000, regionEnd: 26172000 };
   const lol = document.getElementById('lollipop');
   lol.data = { variants: visual, regionStart: 25880000, regionEnd: 26172000 };
   lol.addEventListener('ozl-select-variant', (e) => {
     document.getElementById('ancestry').variant = e.detail;
   });
-  document.getElementById('spectrum').data = { variants: visual, activeBucket: 'all' };
 </script>`;
 
-const EMBED_REACT_SNIPPET = `import { OzlVcfReader } from '@ozl/vcf';
-import {
+const EMBED_REACT_SNIPPET = `import {
+  GeneExonTrack,
   VariantLollipopTrack,
   AlleleFrequencySpectrum,
   ConsequenceBreakdownBar,
   AncestryComparisonChart,
   GenotypeHaplotypeStrip,
-  extractVisualVariants,
+  ParsedInfoPanel,
+  exportVariantsToCsv,
 } from '@ozl/vcf-widgets/react';
 
-// Inside your component after reader.queryRegion(...):
-<VariantLollipopTrack
-  variants={filteredVariants}
-  regionStart={start}
-  regionEnd={end}
-  selectedPos={selected?.pos}
-  onSelectVariant={setSelected}
-  onBrushRange={(s, e) => requeryRegion(s, e)}
-/>`;
+// Aligned exon track + lollipop + 1-click CSV export + IGV-sorted 2,504-sample Canvas:
+<GeneExonTrack gene={geneModel} regionStart={start} regionEnd={end} onSelectExon={(s, e) => zoom(s, e)} />
+<VariantLollipopTrack variants={filtered} regionStart={start} regionEnd={end} onSelectVariant={setSelected} onBrushRange={zoom} />`;
 
 export function VisualStudio() {
   const dataBase = useMemo(() => getDataBase(), []);
@@ -129,32 +131,36 @@ export function VisualStudio() {
       {
         id: 'gnomad',
         label: 'gnomAD v4.1 Exomes · APP',
-        subtitle: 'chr21 · Ancestry AF bars + VEP severity lollipop',
+        subtitle: 'chr21 · 18-exon track + Ancestry AF bars + VEP severity',
         badge: 'OZLVCF03 · Sites-Only',
         url: `${dataBase}/data/corpus/gnomad_v41_chr21_demo.vcf.ozl`,
         defaultStart: 25880000,
         defaultEnd: 26172000,
         hotStreams: ['vep_summary', 'AC', 'AN', 'nhomalt', 'grpmax', 'AF_afr', 'AF_amr', 'AF_eas', 'AF_nfe', 'AF_sas'],
+        geneModel: CANONICAL_GENES.APP_GRCh38,
       },
       {
         id: 'clinvar',
         label: 'ClinVar GRCh37 · BRCA1',
-        subtitle: 'chr17 · Pathogenic / VUS / Benign triage',
+        subtitle: 'chr17 · 23-exon track + Pathogenic / VUS / Benign triage',
         badge: 'OZLVCF03 · Clinical',
         url: `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl`,
         defaultStart: 41196312,
         defaultEnd: 41277500,
         hotStreams: ['CLNSIG', 'GENEINFO', 'CLNDN', 'CLNREVSTAT'],
+        geneModel: CANONICAL_GENES.BRCA1_GRCh37,
       },
       {
         id: '1kgp3',
         label: '1000 Genomes · BRCA1 (2,504s)',
-        subtitle: 'chr17 · Lazy Canvas 2,504-sample haplotype grid',
+        subtitle: 'chr17 · ClinVar overlay + IGV-sorted 2,504-sample Canvas',
         badge: 'OZLVCF02 · Multi-Sample',
         url: `${dataBase}/data/corpus/1kgp3_chr17.vcf.ozl`,
         defaultStart: 41196312,
         defaultEnd: 41277500,
         hotStreams: [],
+        geneModel: CANONICAL_GENES.BRCA1_GRCh37,
+        clinvarOverlayUrl: `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl`,
       },
     ],
     [dataBase]
@@ -162,6 +168,7 @@ export function VisualStudio() {
 
   const [activeId, setActiveId] = useState<string>('gnomad');
   const [activeTitle, setActiveTitle] = useState<string>(presets[0].label);
+  const [activeGene, setActiveGene] = useState<GeneModel | undefined>(presets[0].geneModel);
   const [reader, setReader] = useState<OzlVcfReader | null>(null);
   const [activeHotStreams, setActiveHotStreams] = useState<string[]>(presets[0].hotStreams);
   const [defaultSpan, setDefaultSpan] = useState<{ start: number; end: number }>({
@@ -178,12 +185,21 @@ export function VisualStudio() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Filters: AF bucket, VEP/ClinVar category, PASS-only, free text/HGVS
   const [afBucket, setAfBucket] = useState<AfBucketId>('all');
   const [category, setCategory] = useState<ImpactCategory | 'all'>('all');
+  const [passOnly, setPassOnly] = useState<boolean>(false);
   const [textFilter, setTextFilter] = useState<string>('');
   const [selected, setSelected] = useState<VisualVariant | null>(null);
 
-  // Lazy detail state (genotypes for multi-sample, or cold INFO for sites-only)
+  // Optional dual-track ClinVar overlay (for 1000G BRCA1 on matching GRCh37 coordinates)
+  const [overlayEnabled, setOverlayEnabled] = useState<boolean>(false);
+  const [overlayVariants, setOverlayVariants] = useState<VisualVariant[]>([]);
+  const [overlayTelemetry, setOverlayTelemetry] = useState<QueryTelemetry | null>(null);
+  const [overlaySelected, setOverlaySelected] = useState<VisualVariant | null>(null);
+  const clinvarReaderRef = useRef<OzlVcfReader | null>(null);
+
+  // Lazy detail state
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
   const [gtDetail, setGtDetail] = useState<{
     pos: number;
@@ -237,13 +253,29 @@ export function VisualStudio() {
     }
   }, []);
 
+  const loadClinvarOverlay = useCallback(async (url: string, start: number, end: number) => {
+    try {
+      let cReader = clinvarReaderRef.current;
+      if (!cReader || cReader.url !== url) {
+        cReader = await OzlVcfReader.open(url, { wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm` });
+        clinvarReaderRef.current = cReader;
+      }
+      const res = await cReader.queryRegion(start, end, ['pos', 'alleles', 'qual', 'af', 'info:CLNSIG', 'info:CLNDN', 'info:GENEINFO']);
+      setOverlayVariants(extractVisualVariants(res.variants));
+      setOverlayTelemetry(res.telemetry);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
   const runRegionQuery = useCallback(
-    async (rdr: OzlVcfReader, start: number, end: number, hotNames: string[], presetId: string) => {
+    async (rdr: OzlVcfReader, start: number, end: number, hotNames: string[], presetId: string, overlayUrl?: string) => {
       const seq = ++reqSeqRef.current;
       setLoading(true);
       setError(null);
       setColdInfoDetail(null);
       setGtDetail(null);
+      setOverlaySelected(null);
       try {
         const streams: StreamName[] = ['pos', 'alleles', 'qual', 'af'];
         for (const h of hotNames) streams.push(`info:${h}`);
@@ -260,6 +292,9 @@ export function VisualStudio() {
         if (def && rdr.header.num_samples > 0) {
           void loadGenotypesFor(rdr, def);
         }
+        if (overlayUrl) {
+          void loadClinvarOverlay(overlayUrl, start, end);
+        }
       } catch (err) {
         if (seq === reqSeqRef.current) {
           setError(err instanceof Error ? err.message : String(err));
@@ -270,16 +305,21 @@ export function VisualStudio() {
         }
       }
     },
-    [loadGenotypesFor]
+    [loadGenotypesFor, loadClinvarOverlay]
   );
 
   const openPreset = useCallback(
     async (preset: StudioPreset) => {
       setActiveId(preset.id);
       setActiveTitle(preset.label);
+      setActiveGene(preset.geneModel);
       setAfBucket('all');
       setCategory('all');
+      setPassOnly(false);
       setTextFilter('');
+      setOverlayEnabled(Boolean(preset.clinvarOverlayUrl));
+      setOverlayVariants([]);
+      setOverlayTelemetry(null);
       setLoading(true);
       setError(null);
       try {
@@ -291,7 +331,14 @@ export function VisualStudio() {
         setReader(rdr);
         setActiveHotStreams(usableHot);
         setDefaultSpan({ start: preset.defaultStart, end: preset.defaultEnd });
-        await runRegionQuery(rdr, preset.defaultStart, preset.defaultEnd, usableHot, preset.id);
+        await runRegionQuery(
+          rdr,
+          preset.defaultStart,
+          preset.defaultEnd,
+          usableHot,
+          preset.id,
+          preset.clinvarOverlayUrl
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
         setLoading(false);
@@ -304,9 +351,13 @@ export function VisualStudio() {
     async (file: File) => {
       setActiveId('local');
       setActiveTitle(`Local: ${file.name}`);
+      setActiveGene(undefined);
       setAfBucket('all');
       setCategory('all');
+      setPassOnly(false);
       setTextFilter('');
+      setOverlayEnabled(false);
+      setOverlayVariants([]);
       setLoading(true);
       setError(null);
       try {
@@ -335,27 +386,46 @@ export function VisualStudio() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const currentPreset = useMemo(() => presets.find((p) => p.id === activeId), [presets, activeId]);
+
   const filteredVariants = useMemo(
     () =>
       filterVisualVariants(allVariants, {
         afBucket,
         category,
+        passOnly,
         query: textFilter,
       }),
-    [allVariants, afBucket, category, textFilter]
+    [allVariants, afBucket, category, passOnly, textFilter]
   );
 
   const handleBrushRange = useCallback(
     (s: number, e: number) => {
       if (!reader) return;
-      void runRegionQuery(reader, s, e, activeHotStreams, activeId);
+      void runRegionQuery(
+        reader,
+        s,
+        e,
+        activeHotStreams,
+        activeId,
+        overlayEnabled ? currentPreset?.clinvarOverlayUrl : undefined
+      );
     },
-    [reader, activeHotStreams, activeId, runRegionQuery]
+    [reader, activeHotStreams, activeId, overlayEnabled, currentPreset, runRegionQuery]
+  );
+
+  const handleSelectExon = useCallback(
+    (es: number, ee: number) => {
+      const pad = Math.max(400, Math.round((ee - es) * 0.25));
+      handleBrushRange(Math.max(1, es - pad), ee + pad);
+    },
+    [handleBrushRange]
   );
 
   const handleSelectVariant = useCallback(
     (v: VisualVariant) => {
       setSelected(v);
+      setOverlaySelected(null);
       setColdInfoDetail(null);
       if (reader && reader.header.num_samples > 0) {
         void loadGenotypesFor(reader, v);
@@ -366,8 +436,20 @@ export function VisualStudio() {
     [reader, loadGenotypesFor]
   );
 
+  function handleExportCsv() {
+    if (filteredVariants.length === 0) return;
+    const csv = exportVariantsToCsv(filteredVariants);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ozl-vcf_${activeId}_${region.start}-${region.end}_${filteredVariants.length}vars.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const isZoomed = region.start !== defaultSpan.start || region.end !== defaultSpan.end;
-  const hasFilters = afBucket !== 'all' || category !== 'all' || textFilter.trim().length > 0;
+  const hasFilters = afBucket !== 'all' || category !== 'all' || passOnly || textFilter.trim().length > 0;
   const rowsShown = Math.min(filteredVariants.length, 120);
 
   return (
@@ -402,11 +484,11 @@ export function VisualStudio() {
           </div>
           <p style={{ margin: 0, color: '#475569', fontSize: 13.5 }}>
             Interactive SVG &amp; Canvas widgets streaming directly from static <code>.vcf.ozl</code> HTTP Range reads.
-            Drag on the lollipop track to zoom, click bars to cross-filter, and inspect ancestry or 2,504-sample haplotypes.
+            Click exons to zoom, cross-filter by AF/VEP/PASS, export CSV, and inspect ancestry or IGV-sorted 2,504-sample haplotypes.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <input
             ref={fileInputRef}
             type="file"
@@ -431,6 +513,22 @@ export function VisualStudio() {
             }}
           >
             Drop / Open Local .vcf.ozl
+          </button>
+          <button
+            onClick={handleExportCsv}
+            disabled={filteredVariants.length === 0}
+            style={{
+              padding: '7px 12px',
+              borderRadius: 7,
+              border: '1px solid #16a34a',
+              background: '#f0fdf4',
+              color: '#15803d',
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: filteredVariants.length === 0 ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Export CSV ({filteredVariants.length.toLocaleString()})
           </button>
           <button
             onClick={() => setShowEmbed((x) => !x)}
@@ -598,7 +696,7 @@ export function VisualStudio() {
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          gap: 16,
+          gap: 14,
           alignItems: 'center',
           padding: '9px 14px',
           borderRadius: 8,
@@ -637,11 +735,74 @@ export function VisualStudio() {
           </strong>
         </div>
 
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '2px 8px',
+              borderRadius: 6,
+              background: passOnly ? '#166534' : '#1e293b',
+              border: passOnly ? '1px solid #4ade80' : '1px solid #475569',
+              fontSize: 11.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={passOnly}
+              onChange={(e) => setPassOnly(e.target.checked)}
+              style={{ margin: 0 }}
+            />
+            PASS only
+          </label>
+
+          {currentPreset?.clinvarOverlayUrl && (
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '2px 8px',
+                borderRadius: 6,
+                background: overlayEnabled ? '#7f1d1d' : '#1e293b',
+                border: overlayEnabled ? '1px solid #f87171' : '1px solid #475569',
+                fontSize: 11.5,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={overlayEnabled}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setOverlayEnabled(next);
+                  if (next && currentPreset.clinvarOverlayUrl && overlayVariants.length === 0) {
+                    void loadClinvarOverlay(currentPreset.clinvarOverlayUrl, region.start, region.end);
+                  }
+                }}
+                style={{ margin: 0 }}
+              />
+              ClinVar Overlay
+            </label>
+          )}
+
           {loading && <span style={{ color: '#93c5fd', fontWeight: 600 }}>Streaming Range…</span>}
           {isZoomed && reader && (
             <button
-              onClick={() => void runRegionQuery(reader, defaultSpan.start, defaultSpan.end, activeHotStreams, activeId)}
+              onClick={() =>
+                void runRegionQuery(
+                  reader,
+                  defaultSpan.start,
+                  defaultSpan.end,
+                  activeHotStreams,
+                  activeId,
+                  overlayEnabled ? currentPreset?.clinvarOverlayUrl : undefined
+                )
+              }
               style={{
                 padding: '3px 9px',
                 borderRadius: 6,
@@ -660,6 +821,7 @@ export function VisualStudio() {
               onClick={() => {
                 setAfBucket('all');
                 setCategory('all');
+                setPassOnly(false);
                 setTextFilter('');
               }}
               style={{
@@ -679,7 +841,7 @@ export function VisualStudio() {
         </div>
       </div>
 
-      {/* Hero Card: Lollipop Coordinate Track + Density Brush */}
+      {/* Hero Card: Aligned Exon Track + Optional ClinVar Overlay + Lollipop Track + Density Brush */}
       <div
         style={{
           padding: 14,
@@ -701,17 +863,79 @@ export function VisualStudio() {
           <span style={{ fontWeight: 700, color: '#0f172a' }}>
             {activeTitle} · Variant Lollipop Track{' '}
             <span style={{ fontWeight: 400, color: '#64748b' }}>
-              (Y = −log₁₀(AF), drag to zoom via HTTP Range, click dot to inspect)
+              (Y = −log₁₀(AF), click an exon or drag to zoom via HTTP Range)
             </span>
           </span>
         </div>
+
+        {/* Aligned Canonical Exon/Intron Structure Track */}
+        {activeGene && (
+          <div style={{ marginBottom: 6 }}>
+            <GeneExonTrack
+              gene={activeGene}
+              regionStart={region.start}
+              regionEnd={region.end}
+              height={46}
+              onSelectExon={handleSelectExon}
+            />
+          </div>
+        )}
+
+        {/* Optional Dual-Track ClinVar Pathogenic Overlay (2nd static .vcf.ozl!) */}
+        {overlayEnabled && overlayVariants.length > 0 && (
+          <div style={{ marginBottom: 6 }}>
+            <ClinvarOverlayTrack
+              variants={overlayVariants}
+              regionStart={region.start}
+              regionEnd={region.end}
+              onSelectVariant={(v) => setOverlaySelected(v)}
+            />
+            {overlayTelemetry && (
+              <div style={{ fontSize: 10.5, color: '#991b1b', textAlign: 'right', marginTop: 2 }}>
+                2nd static `.vcf.ozl` overlay: {fmtBytes(overlayTelemetry.bytesTransferred)} ({overlayTelemetry.httpRequests} reqs)
+              </div>
+            )}
+          </div>
+        )}
+
+        {overlaySelected && (
+          <div
+            style={{
+              marginBottom: 8,
+              padding: '7px 10px',
+              borderRadius: 6,
+              background: '#fef2f2',
+              border: '1px solid #fca5a5',
+              fontSize: 12,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <span>
+              <strong>ClinVar Hit:</strong>{' '}
+              <code>
+                {overlaySelected.contig}:{overlaySelected.pos.toLocaleString()} {overlaySelected.ref}&gt;{overlaySelected.alt}
+              </code>{' '}
+              · <strong style={{ color: '#b91c1c' }}>{overlaySelected.clnsig}</strong>
+              {overlaySelected.clndn ? ` · ${overlaySelected.clndn}` : ''}
+            </span>
+            <button
+              onClick={() => setOverlaySelected(null)}
+              style={{ border: 'none', background: 'transparent', color: '#991b1b', cursor: 'pointer', fontWeight: 700 }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         <VariantLollipopTrack
           variants={filteredVariants}
           regionStart={region.start}
           regionEnd={region.end}
           selectedPos={selected?.pos ?? null}
-          height={210}
+          height={205}
           onSelectVariant={handleSelectVariant}
           onBrushRange={handleBrushRange}
         />
@@ -721,7 +945,7 @@ export function VisualStudio() {
             variants={allVariants}
             regionStart={region.start}
             regionEnd={region.end}
-            height={52}
+            height={50}
             onBrushRange={handleBrushRange}
           />
         </div>
@@ -738,14 +962,14 @@ export function VisualStudio() {
       >
         <div style={{ padding: 14, borderRadius: 10, background: '#ffffff', border: '1px solid #e2e8f0' }}>
           <AlleleFrequencySpectrum
-            variants={category === 'all' ? allVariants : allVariants.filter((v) => v.category === category)}
+            variants={filterVisualVariants(allVariants, { category, passOnly })}
             activeBucket={afBucket}
             onSelectBucket={setAfBucket}
           />
         </div>
         <div style={{ padding: 14, borderRadius: 10, background: '#ffffff', border: '1px solid #e2e8f0' }}>
           <ConsequenceBreakdownBar
-            variants={afBucket === 'all' ? allVariants : filterVisualVariants(allVariants, { afBucket })}
+            variants={filterVisualVariants(allVariants, { afBucket, passOnly })}
             activeCategory={category}
             onSelectCategory={setCategory}
           />
@@ -798,7 +1022,10 @@ export function VisualStudio() {
                   <> ({selected.ac.toLocaleString()} / {selected.an.toLocaleString()})</>
                 )}
                 {selected.nhomalt !== undefined && <> · HomAlt: <strong>{selected.nhomalt.toLocaleString()}</strong></>}
-                {' · '}FILTER: <strong>{selected.filter}</strong>
+                {' · '}FILTER:{' '}
+                <strong style={{ color: selected.filter === 'PASS' || selected.filter === '.' ? '#15803d' : '#b45309' }}>
+                  {selected.filter}
+                </strong>
               </span>
             </div>
 
@@ -817,7 +1044,7 @@ export function VisualStudio() {
                   cursor: 'pointer',
                 }}
               >
-                {detailLoading ? 'Fetching Stream 6…' : 'Lazy-Load Cold INFO (Stream 6)'}
+                {detailLoading ? 'Fetching Stream 6…' : 'Lazy-Load Parsed Cold INFO (Stream 6)'}
               </button>
             )}
           </div>
@@ -855,7 +1082,7 @@ export function VisualStudio() {
           {/* Ancestry Comparison Chart (gnomAD) */}
           {selected.ancestryAf && <AncestryComparisonChart variant={selected} />}
 
-          {/* Lazy 2,504-Sample Canvas Haplotype Strip (1000 Genomes) */}
+          {/* Lazy 2,504-Sample Canvas Haplotype Strip with IGV-style Genotype Sorting (1000G) */}
           {reader.header.num_samples > 0 && (
             <div>
               {detailLoading && !gtDetail ? (
@@ -873,34 +1100,21 @@ export function VisualStudio() {
                     pos={selected.pos}
                     gtStrings={gtDetail.gtStrings}
                     sampleNames={gtDetail.sampleNames}
+                    sortByGenotype={true}
                   />
                 </>
               ) : null}
             </div>
           )}
 
-          {/* Cold INFO drawer (sites-only) */}
+          {/* Parsed Cold INFO Panel (Clinical / Predictions / QC + Raw Toggle) */}
           {coldInfoDetail && coldInfoDetail.pos === selected.pos && (
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 11.5, color: '#0369a1', marginBottom: 4 }}>
+            <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
+              <div style={{ fontSize: 11.5, color: '#0369a1', marginBottom: 8 }}>
                 Lazy Stream 6 (Cold INFO): <strong>{fmtBytes(coldInfoDetail.telemetry.bytesTransferred)}</strong> (
                 {coldInfoDetail.telemetry.httpRequests} req, {(coldInfoDetail.telemetry.fetchMs + coldInfoDetail.telemetry.decodeMs).toFixed(1)} ms)
               </div>
-              <div
-                style={{
-                  maxHeight: 120,
-                  overflow: 'auto',
-                  padding: 8,
-                  borderRadius: 6,
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  wordBreak: 'break-all',
-                }}
-              >
-                {coldInfoDetail.info}
-              </div>
+              <ParsedInfoPanel rawInfo={coldInfoDetail.info} />
             </div>
           )}
         </div>
@@ -917,6 +1131,7 @@ export function VisualStudio() {
             padding: '10px 14px',
             background: '#f8fafc',
             borderBottom: '1px solid #e2e8f0',
+            flexWrap: 'wrap',
           }}
         >
           <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
@@ -926,9 +1141,9 @@ export function VisualStudio() {
             type="text"
             value={textFilter}
             onChange={(e) => setTextFilter(e.target.value)}
-            placeholder="Filter by pos, allele, VEP, CLNSIG, gene…"
+            placeholder="Filter by pos, allele, HGVS (p./c.), VEP, CLNSIG, gene…"
             style={{
-              width: 260,
+              width: 300,
               padding: '5px 9px',
               borderRadius: 6,
               border: '1px solid #cbd5e1',
@@ -942,6 +1157,7 @@ export function VisualStudio() {
               <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', position: 'sticky', top: 0 }}>
                 <th style={{ padding: '7px 10px' }}>Position</th>
                 <th style={{ padding: '7px 10px' }}>Alleles</th>
+                <th style={{ padding: '7px 10px' }}>FILTER</th>
                 <th style={{ padding: '7px 10px' }}>Category</th>
                 <th style={{ padding: '7px 10px' }}>AF</th>
                 <th style={{ padding: '7px 10px' }}>Annotation</th>
@@ -950,7 +1166,7 @@ export function VisualStudio() {
             <tbody>
               {rowsShown === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: 20, textAlign: 'center', color: '#64748b' }}>
+                  <td colSpan={6} style={{ padding: 20, textAlign: 'center', color: '#64748b' }}>
                     No variants match the current cross-filters.
                   </td>
                 </tr>
@@ -973,6 +1189,9 @@ export function VisualStudio() {
                         {v.contig}:{v.pos.toLocaleString()}
                       </td>
                       <td style={{ padding: '6px 10px', fontFamily: 'monospace' }}>{alleles}</td>
+                      <td style={{ padding: '6px 10px', fontSize: 11.5, color: v.filter === 'PASS' || v.filter === '.' ? '#15803d' : '#b45309' }}>
+                        {v.filter}
+                      </td>
                       <td style={{ padding: '6px 10px' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                           <span
@@ -991,7 +1210,7 @@ export function VisualStudio() {
                       <td
                         style={{
                           padding: '6px 10px',
-                          maxWidth: 360,
+                          maxWidth: 340,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -1010,7 +1229,7 @@ export function VisualStudio() {
         </div>
         {filteredVariants.length > rowsShown && (
           <div style={{ padding: '7px 12px', fontSize: 11.5, color: '#64748b', background: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
-            Showing first {rowsShown} of {filteredVariants.length.toLocaleString()} matching variants (all {filteredVariants.length.toLocaleString()} are rendered in the widgets above).
+            Showing first {rowsShown} of {filteredVariants.length.toLocaleString()} matching variants (all {filteredVariants.length.toLocaleString()} are rendered in the widgets above and included in Export CSV).
           </div>
         )}
       </div>

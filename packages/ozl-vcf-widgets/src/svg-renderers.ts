@@ -1,7 +1,9 @@
 import {
   AF_BUCKETS,
   CATEGORY_META,
+  parseVcfInfo,
   type AfBucketId,
+  type GeneModel,
   type ImpactCategory,
   type VisualVariant,
 } from './types.js';
@@ -510,11 +512,21 @@ export interface GenotypeCanvasOptions {
   sampleNames: string[];
   pos: number;
   contig: string;
+  /** Default true: clusters 1|1 -> 0|1/1|0 -> other -> 0|0 like IGV's "Sort by genotype". */
+  sortByGenotype?: boolean;
+}
+
+function gtSortRank(g: string): number {
+  if (g === '1|1' || g === '1/1') return 0;
+  if (g === '0|1' || g === '0/1') return 1;
+  if (g === '1|0' || g === '1/0') return 2;
+  if (g === '0|0' || g === '0/0') return 4;
+  return 3; // missing / multiallelic / non-diploid
 }
 
 export function renderGenotypeCanvas(container: HTMLElement, opts: GenotypeCanvasOptions): void {
   const { gtStrings, sampleNames, pos, contig } = opts;
-  container.innerHTML = '';
+  let sortedMode = opts.sortByGenotype ?? true;
 
   let homRef = 0;
   let het = 0;
@@ -527,57 +539,396 @@ export function renderGenotypeCanvas(container: HTMLElement, opts: GenotypeCanva
     else other++;
   }
 
-  const hdr = document.createElement('div');
-  hdr.style.cssText = 'display:flex; flex-wrap:wrap; gap:14px; font-size:12px; margin-bottom:8px; align-items:center;';
-  hdr.innerHTML =
-    `<strong>${contig}:${pos.toLocaleString()} (${gtStrings.length.toLocaleString()} samples)</strong>` +
-    `<span><span style="display:inline-block;width:9px;height:9px;background:#e2e8f0;border:1px solid #cbd5e1;margin-right:4px;"></span>0|0: <strong>${homRef.toLocaleString()}</strong></span>` +
-    `<span><span style="display:inline-block;width:9px;height:9px;background:#2563eb;margin-right:4px;"></span>0|1 / 1|0: <strong>${het.toLocaleString()}</strong></span>` +
-    `<span><span style="display:inline-block;width:9px;height:9px;background:#dc2626;margin-right:4px;"></span>1|1: <strong>${homAlt.toLocaleString()}</strong></span>` +
-    (other > 0 ? `<span>Other: <strong>${other}</strong></span>` : '');
-  container.appendChild(hdr);
+  function paint() {
+    container.innerHTML = '';
 
-  // 2D grid canvas (e.g. 100 columns x 26 rows for 2,504 samples)
-  const cols = 100;
-  const rows = Math.max(1, Math.ceil(gtStrings.length / cols));
-  const cellW = 7;
-  const cellH = 6;
-  const canvas = document.createElement('canvas');
-  canvas.width = cols * cellW;
-  canvas.height = rows * cellH;
-  canvas.style.cssText = 'width:100%; max-width:720px; height:auto; display:block; border:1px solid #cbd5e1; border-radius:6px; cursor:crosshair;';
+    const order = new Int32Array(gtStrings.length);
+    for (let i = 0; i < gtStrings.length; i++) order[i] = i;
+    if (sortedMode) {
+      order.sort((a, b) => gtSortRank(gtStrings[a]) - gtSortRank(gtStrings[b]) || a - b);
+    }
 
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    for (let i = 0; i < gtStrings.length; i++) {
-      const g = gtStrings[i];
-      const r = Math.floor(i / cols);
-      const c = i % cols;
-      if (g === '0|0' || g === '0/0') ctx.fillStyle = '#e2e8f0';
-      else if (g === '0|1' || g === '0/1') ctx.fillStyle = '#2563eb';
-      else if (g === '1|0' || g === '1/0') ctx.fillStyle = '#0891b2';
-      else if (g === '1|1' || g === '1/1') ctx.fillStyle = '#dc2626';
-      else ctx.fillStyle = '#a855f7';
-      ctx.fillRect(c * cellW + 0.5, r * cellH + 0.5, cellW - 1, cellH - 1);
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:flex; flex-wrap:wrap; gap:12px; font-size:12px; margin-bottom:8px; align-items:center;';
+    const summarySpan = document.createElement('div');
+    summarySpan.style.cssText = 'display:flex; flex-wrap:wrap; gap:12px; align-items:center;';
+    summarySpan.innerHTML =
+      `<strong>${contig}:${pos.toLocaleString()} (${gtStrings.length.toLocaleString()} samples)</strong>` +
+      `<span><span style="display:inline-block;width:9px;height:9px;background:#dc2626;margin-right:4px;"></span>1|1: <strong>${homAlt.toLocaleString()}</strong></span>` +
+      `<span><span style="display:inline-block;width:9px;height:9px;background:#2563eb;margin-right:4px;"></span>0|1 / 1|0: <strong>${het.toLocaleString()}</strong></span>` +
+      `<span><span style="display:inline-block;width:9px;height:9px;background:#e2e8f0;border:1px solid #cbd5e1;margin-right:4px;"></span>0|0: <strong>${homRef.toLocaleString()}</strong></span>` +
+      (other > 0 ? `<span>Other: <strong>${other}</strong></span>` : '');
+    hdr.appendChild(summarySpan);
+
+    const sortBtn = document.createElement('button');
+    sortBtn.type = 'button';
+    sortBtn.textContent = sortedMode ? 'Sorted: Genotype (1|1 → 0|1 → 0|0)' : 'Sorted: VCF Sample Order';
+    sortBtn.title = 'Toggle IGV-style genotype clustering vs original VCF sample order';
+    sortBtn.style.cssText =
+      'margin-left:auto; padding:3px 9px; border-radius:6px; font-size:11.5px; font-weight:600; cursor:pointer; ' +
+      `border:1px solid ${sortedMode ? '#2563eb' : '#cbd5e1'}; background:${sortedMode ? '#eff6ff' : '#ffffff'}; color:${sortedMode ? '#1d4ed8' : '#334155'};`;
+    sortBtn.addEventListener('click', () => {
+      sortedMode = !sortedMode;
+      paint();
+    });
+    hdr.appendChild(sortBtn);
+    container.appendChild(hdr);
+
+    // 2D grid canvas (e.g. 100 columns x 26 rows for 2,504 samples)
+    const cols = 100;
+    const rows = Math.max(1, Math.ceil(gtStrings.length / cols));
+    const cellW = 7;
+    const cellH = 6;
+    const canvas = document.createElement('canvas');
+    canvas.width = cols * cellW;
+    canvas.height = rows * cellH;
+    canvas.style.cssText = 'width:100%; max-width:720px; height:auto; display:block; border:1px solid #cbd5e1; border-radius:6px; cursor:crosshair;';
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let slot = 0; slot < order.length; slot++) {
+        const g = gtStrings[order[slot]];
+        const r = Math.floor(slot / cols);
+        const c = slot % cols;
+        if (g === '0|0' || g === '0/0') ctx.fillStyle = '#e2e8f0';
+        else if (g === '0|1' || g === '0/1') ctx.fillStyle = '#2563eb';
+        else if (g === '1|0' || g === '1/0') ctx.fillStyle = '#0891b2';
+        else if (g === '1|1' || g === '1/1') ctx.fillStyle = '#dc2626';
+        else ctx.fillStyle = '#a855f7';
+        ctx.fillRect(c * cellW + 0.5, r * cellH + 0.5, cellW - 1, cellH - 1);
+      }
+    }
+
+    const hoverLine = document.createElement('div');
+    hoverLine.style.cssText = 'font-size:11.5px; font-family:ui-monospace, monospace; color:#475569; margin-top:6px; min-height:16px;';
+    hoverLine.textContent = 'Hover any cell in the haplotype grid to inspect exact sample ID & genotype';
+
+    canvas.addEventListener('mousemove', (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = Math.floor((((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width) / cellW);
+      const cy = Math.floor((((ev.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height) / cellH);
+      const slot = cy * cols + cx;
+      if (slot >= 0 && slot < order.length) {
+        const origIdx = order[slot];
+        hoverLine.textContent = `Sample #${origIdx + 1}: ${sampleNames[origIdx] ?? `S${origIdx}`}  →  GT = ${gtStrings[origIdx]}`;
+      }
+    });
+
+    container.appendChild(canvas);
+    container.appendChild(hoverLine);
+  }
+
+  paint();
+}
+
+// ============================================================================
+// 7. GeneExonTrack — Aligned transcript exon/intron structure (padL=52, padR=16)
+// ============================================================================
+export interface ExonTrackOptions {
+  gene: GeneModel;
+  regionStart: number;
+  regionEnd: number;
+  height?: number;
+  onSelectExon?: (start: number, end: number, exonNumber: number) => void;
+}
+
+export function renderExonTrack(container: HTMLElement, opts: ExonTrackOptions): void {
+  const { gene, regionStart, regionEnd, height = 46, onSelectExon } = opts;
+  container.innerHTML = '';
+  container.style.position = 'relative';
+
+  const width = Math.max(container.clientWidth || 760, 420);
+  const padL = 52;
+  const padR = 16;
+  const plotW = width - padL - padR;
+  const span = Math.max(1, regionEnd - regionStart);
+  const midY = 25;
+
+  const svg = el('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    width: '100%',
+    height,
+    style: 'display:block; user-select:none; background:#f8fafc; border-radius:6px;',
+  });
+
+  // Left label
+  const lbl = el('text', {
+    x: padL - 6,
+    y: midY + 3.5,
+    'text-anchor': 'end',
+    fill: '#1e3a8a',
+    'font-size': 10.5,
+    'font-weight': 700,
+    'font-family': 'ui-monospace, monospace',
+  });
+  lbl.textContent = gene.symbol;
+  svg.appendChild(lbl);
+
+  // Compute gene span inside current view
+  const allCoords = gene.exons.flat();
+  const gMin = Math.min(...allCoords);
+  const gMax = Math.max(...allCoords);
+  const visStart = Math.max(regionStart, gMin);
+  const visEnd = Math.min(regionEnd, gMax);
+
+  if (visEnd > visStart) {
+    const x1 = padL + ((visStart - regionStart) / span) * plotW;
+    const x2 = padL + ((visEnd - regionStart) / span) * plotW;
+    // Intron backbone
+    svg.appendChild(el('line', { x1, x2, y1: midY, y2: midY, stroke: '#64748b', 'stroke-width': 1.5 }));
+    // Directional strand chevrons along intron line
+    const step = 42;
+    for (let cx = x1 + 20; cx < x2 - 14; cx += step) {
+      const dir = gene.strand === 1 ? 1 : -1;
+      const d = `M ${cx - 3 * dir} ${midY - 3} L ${cx + 2 * dir} ${midY} L ${cx - 3 * dir} ${midY + 3}`;
+      svg.appendChild(el('path', { d, fill: 'none', stroke: '#94a3b8', 'stroke-width': 1.2 }));
     }
   }
 
-  const hoverLine = document.createElement('div');
-  hoverLine.style.cssText = 'font-size:11.5px; font-family:ui-monospace, monospace; color:#475569; margin-top:6px; min-height:16px;';
-  hoverLine.textContent = 'Hover any cell in the 2,504-sample haplotype grid to inspect sample ID & genotype';
+  // Top metadata caption
+  const cap = el('text', {
+    x: padL,
+    y: 11,
+    fill: '#475569',
+    'font-size': 10,
+    'font-family': 'ui-monospace, monospace',
+  });
+  cap.textContent = `${gene.transcript} (${gene.assembly}, ${gene.exons.length} exons, ${gene.strand === -1 ? '← minus strand' : 'plus strand →'}) · Click any exon to zoom (amber = last exon / NMD-escape)`;
+  svg.appendChild(cap);
 
-  canvas.addEventListener('mousemove', (ev) => {
-    const rect = canvas.getBoundingClientRect();
-    const cx = Math.floor((((ev.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width) / cellW);
-    const cy = Math.floor((((ev.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height) / cellH);
-    const idx = cy * cols + cx;
-    if (idx >= 0 && idx < gtStrings.length) {
-      hoverLine.textContent = `Sample #${idx + 1}: ${sampleNames[idx] ?? `S${idx}`}  →  GT = ${gtStrings[idx]}`;
-    }
+  const tooltip = document.createElement('div');
+  tooltip.style.cssText =
+    'position:absolute; pointer-events:none; display:none; z-index:20; background:#0f172a; color:#f8fafc; ' +
+    'padding:4px 8px; border-radius:5px; font-size:11px; white-space:nowrap; box-shadow:0 3px 10px rgba(0,0,0,0.2);';
+  container.appendChild(tooltip);
+
+  const totalExons = gene.exons.length;
+  for (let i = 0; i < totalExons; i++) {
+    const [es, ee] = gene.exons[i];
+    if (ee < regionStart || es > regionEnd) continue;
+    const exonNum = i + 1;
+    const isLastExon = i === totalExons - 1;
+    const xStart = padL + ((Math.max(regionStart, es) - regionStart) / span) * plotW;
+    const xEnd = padL + ((Math.min(regionEnd, ee) - regionStart) / span) * plotW;
+    const w = Math.max(4, xEnd - xStart);
+
+    const rect = el('rect', {
+      x: xStart - (w > xEnd - xStart ? (w - (xEnd - xStart)) / 2 : 0),
+      y: midY - 7,
+      width: w,
+      height: 14,
+      rx: 2,
+      fill: isLastExon ? '#d97706' : '#2563eb',
+      stroke: isLastExon ? '#92400e' : '#1e40af',
+      'stroke-width': 0.8,
+      style: 'cursor:pointer;',
+    });
+
+    rect.addEventListener('mouseenter', (ev) => {
+      const r = container.getBoundingClientRect();
+      tooltip.textContent = `Exon ${exonNum}/${totalExons}: ${es.toLocaleString()}–${ee.toLocaleString()} (${(ee - es + 1).toLocaleString()} bp)${
+        isLastExon ? ' · Last exon (potential NMD escape)' : ''
+      }`;
+      tooltip.style.display = 'block';
+      tooltip.style.left = `${Math.min(Math.max(8, (ev as MouseEvent).clientX - r.left + 10), r.width - 280)}px`;
+      tooltip.style.top = '2px';
+    });
+    rect.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+    });
+    rect.addEventListener('click', () => {
+      onSelectExon?.(es, ee, exonNum);
+    });
+    svg.appendChild(rect);
+  }
+
+  container.appendChild(svg);
+}
+
+// ============================================================================
+// 8. ClinvarOverlayTrack — Aligned Pathogenic/LP ClinVar pin track (padL=52)
+// ============================================================================
+export interface ClinvarOverlayOptions {
+  variants: VisualVariant[];
+  regionStart: number;
+  regionEnd: number;
+  height?: number;
+  onSelectVariant?: (v: VisualVariant) => void;
+}
+
+export function renderClinvarOverlayTrack(container: HTMLElement, opts: ClinvarOverlayOptions): void {
+  const { variants, regionStart, regionEnd, height = 34, onSelectVariant } = opts;
+  container.innerHTML = '';
+  container.style.position = 'relative';
+
+  const width = Math.max(container.clientWidth || 760, 420);
+  const padL = 52;
+  const padR = 16;
+  const plotW = width - padL - padR;
+  const span = Math.max(1, regionEnd - regionStart);
+
+  const pathVars = variants.filter((v) => v.category === 'pathogenic' || v.category === 'likely_pathogenic');
+
+  const svg = el('svg', {
+    viewBox: `0 0 ${width} ${height}`,
+    width: '100%',
+    height,
+    style: 'display:block; user-select:none; background:#fef2f2; border:1px solid #fecaca; border-radius:6px;',
   });
 
-  container.appendChild(canvas);
-  container.appendChild(hoverLine);
+  const lbl = el('text', {
+    x: padL - 6,
+    y: 21,
+    'text-anchor': 'end',
+    fill: '#991b1b',
+    'font-size': 10,
+    'font-weight': 700,
+    'font-family': 'ui-monospace, monospace',
+  });
+  lbl.textContent = 'ClinVar';
+  svg.appendChild(lbl);
+
+  svg.appendChild(el('line', { x1: padL, x2: padL + plotW, y1: 18, y2: 18, stroke: '#fca5a5', 'stroke-width': 1 }));
+
+  const cap = el('text', {
+    x: padL + 2,
+    y: 10,
+    fill: '#991b1b',
+    'font-size': 9.5,
+    'font-weight': 600,
+  });
+  cap.textContent = `ClinVar Pathogenic / Likely Pathogenic overlay (${pathVars.length.toLocaleString()} clinical hits aligned to window)`;
+  svg.appendChild(cap);
+
+  const tooltip = document.createElement('div');
+  tooltip.style.cssText =
+    'position:absolute; pointer-events:none; display:none; z-index:20; background:#7f1d1d; color:#fef2f2; ' +
+    'padding:4px 8px; border-radius:5px; font-size:11px; max-width:290px; box-shadow:0 3px 10px rgba(0,0,0,0.2);';
+  container.appendChild(tooltip);
+
+  // Cap rendered diamonds gently while spanning full locus
+  const step = Math.max(1, Math.ceil(pathVars.length / 800));
+  for (let i = 0; i < pathVars.length; i += step) {
+    const v = pathVars[i];
+    const x = padL + ((v.pos - regionStart) / span) * plotW;
+    if (x < padL - 2 || x > padL + plotW + 2) continue;
+    const cy = 22;
+    const diamond = el('polygon', {
+      points: `${x},${cy - 4.5} ${x + 4},${cy} ${x},${cy + 4.5} ${x - 4},${cy}`,
+      fill: v.category === 'pathogenic' ? '#dc2626' : '#ea580c',
+      'fill-opacity': 0.85,
+      stroke: '#ffffff',
+      'stroke-width': 0.5,
+      style: 'cursor:pointer;',
+    });
+    diamond.addEventListener('mouseenter', (ev) => {
+      const r = container.getBoundingClientRect();
+      tooltip.innerHTML = `<strong>${v.contig}:${v.pos.toLocaleString()}</strong> ${v.ref}>${v.alt} · ${v.clnsig ?? 'Pathogenic'}${
+        v.clndn ? `<br/>${v.clndn}` : ''
+      }`;
+      tooltip.style.display = 'block';
+      tooltip.style.left = `${Math.min(Math.max(8, (ev as MouseEvent).clientX - r.left + 10), r.width - 280)}px`;
+      tooltip.style.top = '0px';
+    });
+    diamond.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+    });
+    diamond.addEventListener('click', () => onSelectVariant?.(v));
+    svg.appendChild(diamond);
+  }
+
+  container.appendChild(svg);
 }
+
+// ============================================================================
+// 9. ParsedInfoPanel — Clean categorized Key-Value INFO inspector + raw toggle
+// ============================================================================
+export function renderParsedInfoTable(container: HTMLElement, rawInfo: string): void {
+  let showRaw = false;
+
+  function paint() {
+    container.innerHTML = '';
+    const groups = parseVcfInfo(rawInfo);
+    const totalKeys =
+      groups.clinical.length + groups.predictions.length + groups.qc.length + groups.other.length;
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:12px;';
+    const title = document.createElement('span');
+    title.style.cssText = 'font-weight:700; color:#0f172a;';
+    title.textContent = `Parsed VCF INFO (${totalKeys} annotations)`;
+    top.appendChild(title);
+
+    const rawBtn = document.createElement('button');
+    rawBtn.type = 'button';
+    rawBtn.textContent = showRaw ? 'View Parsed Groups' : 'View Raw INFO';
+    rawBtn.style.cssText =
+      'padding:2px 8px; border-radius:5px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:11px; font-weight:600; cursor:pointer;';
+    rawBtn.addEventListener('click', () => {
+      showRaw = !showRaw;
+      paint();
+    });
+    top.appendChild(rawBtn);
+    container.appendChild(top);
+
+    if (showRaw) {
+      const rawBox = document.createElement('div');
+      rawBox.style.cssText =
+        'max-height:150px; overflow:auto; padding:8px; border-radius:6px; background:#f8fafc; border:1px solid #e2e8f0; ' +
+        'font-family:ui-monospace, monospace; font-size:11px; word-break:break-all; color:#334155;';
+      rawBox.textContent = rawInfo;
+      container.appendChild(rawBox);
+      return;
+    }
+
+    const sections: Array<{ label: string; color: string; bg: string; rows: Array<[string, string]> }> = [
+      { label: 'Clinical & Population Frequencies', color: '#1d4ed8', bg: '#eff6ff', rows: groups.clinical },
+      { label: 'In-Silico & Functional Predictions', color: '#7c3aed', bg: '#f5f3ff', rows: groups.predictions },
+      { label: 'Variant Quality & QC Flags', color: '#b45309', bg: '#fffbeb', rows: groups.qc },
+      { label: 'Other Annotations', color: '#475569', bg: '#f8fafc', rows: groups.other },
+    ];
+
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px;';
+
+    for (const sec of sections) {
+      if (sec.rows.length === 0) continue;
+      const card = document.createElement('div');
+      card.style.cssText = `border:1px solid #e2e8f0; border-radius:7px; background:${sec.bg}; padding:8px 10px; max-height:185px; overflow:auto;`;
+      const h = document.createElement('div');
+      h.style.cssText = `font-size:11px; font-weight:700; color:${sec.color}; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em;`;
+      h.textContent = `${sec.label} (${sec.rows.length})`;
+      card.appendChild(h);
+
+      const tbl = document.createElement('div');
+      tbl.style.cssText = 'display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:11px; font-family:ui-monospace, monospace;';
+      const shown = sec.rows.slice(0, 24);
+      for (const [k, v] of shown) {
+        const kEl = document.createElement('span');
+        kEl.style.cssText = 'font-weight:700; color:#0f172a; white-space:nowrap;';
+        kEl.textContent = k;
+        const vEl = document.createElement('span');
+        vEl.style.cssText = 'color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+        vEl.title = v;
+        vEl.textContent = v.length > 90 ? `${v.slice(0, 90)}…` : v;
+        tbl.appendChild(kEl);
+        tbl.appendChild(vEl);
+      }
+      if (sec.rows.length > shown.length) {
+        const more = document.createElement('div');
+        more.style.cssText = 'grid-column:1 / -1; color:#64748b; font-size:10.5px; margin-top:4px;';
+        more.textContent = `+ ${sec.rows.length - shown.length} more keys (click "View Raw INFO" for all)`;
+        tbl.appendChild(more);
+      }
+      card.appendChild(tbl);
+      grid.appendChild(card);
+    }
+
+    container.appendChild(grid);
+  }
+
+  paint();
+}
+

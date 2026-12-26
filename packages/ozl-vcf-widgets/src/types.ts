@@ -180,24 +180,219 @@ export function extractVisualVariants(
 
 export function filterVisualVariants(
   variants: VisualVariant[],
-  opts: { afBucket?: AfBucketId; category?: ImpactCategory | 'all'; query?: string }
+  opts: { afBucket?: AfBucketId; category?: ImpactCategory | 'all'; passOnly?: boolean; query?: string }
 ): VisualVariant[] {
-  const { afBucket = 'all', category = 'all', query = '' } = opts;
+  const { afBucket = 'all', category = 'all', passOnly = false, query = '' } = opts;
   const bucketDef = afBucket !== 'all' ? AF_BUCKETS.find((b) => b.id === afBucket) : undefined;
   const q = query.trim().toLowerCase();
 
-  if (!bucketDef && category === 'all' && !q) return variants;
+  if (!bucketDef && category === 'all' && !passOnly && !q) return variants;
 
   const out: VisualVariant[] = [];
   for (let i = 0; i < variants.length; i++) {
     const v = variants[i];
+    if (passOnly && v.filter !== 'PASS' && v.filter !== '.') continue;
     if (category !== 'all' && v.category !== category) continue;
     if (bucketDef && !bucketDef.test(v)) continue;
     if (q) {
-      const hay = `${v.pos} ${v.ref}>${v.alt} ${v.vepSummary ?? ''} ${v.clnsig ?? ''} ${v.geneInfo ?? ''} ${v.clndn ?? ''}`.toLowerCase();
+      const hay = `${v.pos} ${v.ref}>${v.alt} ${v.filter} ${v.vepSummary ?? ''} ${v.clnsig ?? ''} ${v.geneInfo ?? ''} ${v.clndn ?? ''}`.toLowerCase();
       if (!hay.includes(q)) continue;
     }
     out.push(v);
   }
   return out;
 }
+
+export interface GeneModel {
+  symbol: string;
+  transcript: string;
+  assembly: 'GRCh37' | 'GRCh38';
+  contig: string;
+  strand: 1 | -1;
+  /** Exon intervals [start, end] ordered 5' -> 3' along the transcript (last item = terminal exon). */
+  exons: Array<[number, number]>;
+}
+
+/**
+ * Exact canonical Ensembl exon coordinates for built-in clinical loci.
+ */
+export const CANONICAL_GENES: Record<'APP_GRCh38' | 'BRCA1_GRCh37', GeneModel> = {
+  APP_GRCh38: {
+    symbol: 'APP',
+    transcript: 'ENST00000346798',
+    assembly: 'GRCh38',
+    contig: 'chr21',
+    strand: -1,
+    exons: [
+      [26170564, 26170770],
+      [26111979, 26112146],
+      [26089943, 26090072],
+      [26053236, 26053348],
+      [26051000, 26051193],
+      [26021840, 26022042],
+      [26000015, 26000182],
+      [25997360, 25997416],
+      [25982344, 25982477],
+      [25975954, 25976028],
+      [25975070, 25975228],
+      [25955627, 25955755],
+      [25954590, 25954689],
+      [25911741, 25911962],
+      [25905024, 25905077],
+      [25897573, 25897673],
+      [25891722, 25891868],
+      [25880550, 25881771],
+    ],
+  },
+  BRCA1_GRCh37: {
+    symbol: 'BRCA1',
+    transcript: 'ENST00000357654',
+    assembly: 'GRCh37',
+    contig: '17',
+    strand: -1,
+    exons: [
+      [41277288, 41277387],
+      [41276034, 41276132],
+      [41267743, 41267796],
+      [41258473, 41258550],
+      [41256885, 41256973],
+      [41256139, 41256278],
+      [41251792, 41251897],
+      [41249261, 41249306],
+      [41247863, 41247939],
+      [41243452, 41246877],
+      [41242961, 41243049],
+      [41234421, 41234592],
+      [41228505, 41228631],
+      [41226348, 41226538],
+      [41222945, 41223255],
+      [41219625, 41219712],
+      [41215891, 41215968],
+      [41215350, 41215390],
+      [41209069, 41209152],
+      [41203080, 41203134],
+      [41201138, 41201211],
+      [41199660, 41199720],
+      [41196312, 41197819],
+    ],
+  },
+};
+
+function csvCell(v: string | number | undefined | null): string {
+  if (v === undefined || v === null) return '';
+  const s = String(v);
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+/**
+ * Exports filtered VisualVariant records to an RFC-4180 CSV string (matching gnomAD's Export CSV workflow).
+ */
+export function exportVariantsToCsv(variants: VisualVariant[]): string {
+  const header = [
+    'contig',
+    'pos',
+    'ref',
+    'alt',
+    'filter',
+    'category',
+    'af',
+    'ac',
+    'an',
+    'nhomalt',
+    'grpmax',
+    'vep_summary',
+    'clnsig',
+    'geneinfo',
+    'clndn',
+    'af_afr',
+    'af_amr',
+    'af_eas',
+    'af_nfe',
+    'af_sas',
+  ].join(',');
+
+  const lines = new Array<string>(variants.length + 1);
+  lines[0] = header;
+  for (let i = 0; i < variants.length; i++) {
+    const v = variants[i];
+    lines[i + 1] = [
+      v.contig,
+      v.pos,
+      v.ref,
+      v.alt,
+      v.filter,
+      v.category,
+      v.af,
+      v.ac,
+      v.an,
+      v.nhomalt,
+      v.grpmax,
+      v.vepSummary,
+      v.clnsig,
+      v.geneInfo,
+      v.clndn,
+      v.ancestryAf?.AFR,
+      v.ancestryAf?.AMR,
+      v.ancestryAf?.EAS,
+      v.ancestryAf?.NFE,
+      v.ancestryAf?.SAS,
+    ]
+      .map(csvCell)
+      .join(',');
+  }
+  return lines.join('\n');
+}
+
+export interface ParsedInfoGroups {
+  clinical: Array<[string, string]>;
+  predictions: Array<[string, string]>;
+  qc: Array<[string, string]>;
+  other: Array<[string, string]>;
+}
+
+const CLINICAL_KEYS = new Set([
+  'CLNSIG', 'CLNREVSTAT', 'CLNDN', 'CLNVC', 'CLNHGVS', 'GENEINFO', 'MC', 'RS', 'ORIGIN', 'AF_ESP', 'AF_EXAC', 'AF_TGP',
+  'AC', 'AN', 'AF', 'nhomalt', 'grpmax', 'AF_grpmax', 'faf95', 'faf99', 'fafmax_faf95_max', 'fafmax_faf99_max',
+  'EAS_AF', 'AMR_AF', 'AFR_AF', 'EUR_AF', 'SAS_AF',
+]);
+
+const PREDICTION_KEYS = new Set([
+  'vep', 'CSQ', 'cadd_phred', 'cadd_raw_score', 'revel_max', 'spliceai_ds_max',
+  'pangolin_largest_ds', 'phylop', 'sift_max', 'polyphen_max', 'loftee', 'in_silico_predictors',
+]);
+
+const QC_KEYS = new Set([
+  'QD', 'FS', 'MQ', 'MQRankSum', 'ReadPosRankSum', 'SOR', 'VQSLOD', 'InbreedingCoeff', 'DP',
+  'AS_VQSLOD', 'AS_FS', 'AS_MQ', 'AS_QD', 'AS_SOR', 'lcr', 'segdup', 'non_par', 'monoallelic',
+  'RF', 'AC0', 'AS_FilterStatus', 'VarDP', 'QUALapprox',
+]);
+
+/**
+ * Splits a raw VCF semicolon-delimited INFO string into structured Clinical, In-Silico Prediction, and QC groups.
+ */
+export function parseVcfInfo(rawInfo: string): ParsedInfoGroups {
+  const out: ParsedInfoGroups = { clinical: [], predictions: [], qc: [], other: [] };
+  if (!rawInfo || rawInfo === '.') return out;
+
+  const parts = rawInfo.split(';');
+  for (const raw of parts) {
+    if (!raw) continue;
+    const eq = raw.indexOf('=');
+    const key = eq === -1 ? raw : raw.slice(0, eq);
+    const val = eq === -1 ? 'FLAG (true)' : raw.slice(eq + 1);
+    if (CLINICAL_KEYS.has(key) || key.startsWith('AF_') || key.startsWith('faf')) {
+      out.clinical.push([key, val]);
+    } else if (PREDICTION_KEYS.has(key)) {
+      out.predictions.push([key, val]);
+    } else if (QC_KEYS.has(key) || key.endsWith('_hist') || key.startsWith('AS_')) {
+      out.qc.push([key, val]);
+    } else {
+      out.other.push([key, val]);
+    }
+  }
+  return out;
+}
+
