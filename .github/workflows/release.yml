@@ -96,6 +96,7 @@ jobs:
           TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
           gh release create "${TAG_NAME}" artifacts/* \
+            --repo "${{ github.repository }}" \
             --title "ozl-vcf ${TAG_NAME}" \
             --notes "Prebuilt standalone \`ozl-vcf\` C++17 + OpenZL CLI binaries for Linux x86_64 and macOS arm64. Install with: \`curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh\`" \
-            --latest || gh release upload "${TAG_NAME}" artifacts/* --clobber
+            --latest || gh release upload "${TAG_NAME}" artifacts/* --repo "${{ github.repository }}" --clobber
