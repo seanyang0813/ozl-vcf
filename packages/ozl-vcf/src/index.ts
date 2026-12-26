@@ -10,13 +10,18 @@ export {
   decodeStream3Af,
   decodeStream4Ids,
   decodeStream6Info,
+  decodeHotInfoStream,
   decodeStream7GtExceptionsAndFormat,
   unpackGenotypeRow,
   reconstructVariantGtStrings,
 } from './streams.js';
 export { createOzlVcfTrackAdapter } from './igv-jbrowse-adapter.js';
 export type {
+  BaseStreamName,
   StreamName,
+  HotInfoFieldType,
+  HotInfoFieldSpec,
+  HotInfoColumnData,
   OzlVcfHeader,
   ChunkIndexEntry,
   QueryTelemetry,

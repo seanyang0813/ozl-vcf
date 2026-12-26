@@ -125,14 +125,17 @@ export class OzlWasmDecoder {
   }
 }
 
-let sharedDecoderPromise: Promise<OzlWasmDecoder> | null = null;
+const sharedDecoderByUrl = new Map<string, Promise<OzlWasmDecoder>>();
 
 export function getSharedDecoder(wasmUrl?: string): Promise<OzlWasmDecoder> {
-  if (wasmUrl) {
-    return OzlWasmDecoder.create(wasmUrl);
+  const key = wasmUrl ?? '__default__';
+  let promise = sharedDecoderByUrl.get(key);
+  if (!promise) {
+    promise = OzlWasmDecoder.create(wasmUrl).catch((err) => {
+      sharedDecoderByUrl.delete(key);
+      throw err;
+    });
+    sharedDecoderByUrl.set(key, promise);
   }
-  if (!sharedDecoderPromise) {
-    sharedDecoderPromise = OzlWasmDecoder.create();
-  }
-  return sharedDecoderPromise;
+  return promise;
 }

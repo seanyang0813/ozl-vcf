@@ -8,12 +8,14 @@ import { GnomadExplorer, type ExplorerRoute } from './views/GnomadExplorer';
 import { GnomadSideBySide } from './views/GnomadSideBySide';
 import { LiveDemoHome } from './views/LiveDemoHome';
 import { CustomOzlViewer } from './views/CustomOzlViewer';
+import { VisualStudio } from './views/VisualStudio';
 import { ThreeWayRace } from './views/ThreeWayRace';
 import { VcfXRayClassic } from './views/VcfXRayClassic';
 import { DeployAndBenchmarks } from './views/DeployAndBenchmarks';
 
 type AppView =
   | { section: 'sidebyside' }
+  | { section: 'studio' }
   | { section: 'demo' }
   | { section: 'explorer'; route: ExplorerRoute }
   | { section: 'open' }
@@ -28,9 +30,10 @@ function parseHash(): AppView {
   if (!raw || raw.toLowerCase() === 'compare') return { section: 'sidebyside' };
 
   const lower = raw.toLowerCase();
+  if (lower === 'studio' || lower.startsWith('studio?')) return { section: 'studio' };
   if (lower === 'demo') return { section: 'demo' };
   if (lower === 'explorer') return { section: 'explorer', route: { kind: 'home' } };
-  if (lower === 'open') return { section: 'open' };
+  if (lower === 'open' || lower.startsWith('open?')) return { section: 'open' };
   if (lower === 'benchmarks' || lower === 'race') return { section: 'benchmarks', sub: 'race' };
   if (lower === 'xray') return { section: 'benchmarks', sub: 'xray' };
   if (lower === 'deploy') return { section: 'benchmarks', sub: 'deploy' };
@@ -155,13 +158,14 @@ export function App() {
   }
 
   const isSideBySide = view.section === 'sidebyside';
+  const isStudio = view.section === 'studio';
   const isDemo = view.section === 'demo';
   const isExplorer = view.section === 'explorer';
   const isOpen = view.section === 'open';
   const showNavSearch = isExplorer && view.route.kind !== 'home';
 
   return (
-    <div className={isSideBySide || isDemo || isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
+    <div className={isSideBySide || isStudio || isDemo || isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
       {/* Slim top header */}
       <header className="gn-navbar">
         <a
@@ -204,6 +208,16 @@ export function App() {
             }}
           >
             vs gnomAD Live
+          </a>
+          <a
+            href="#/studio"
+            className={`gn-nav-link ${isStudio ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#/studio');
+            }}
+          >
+            Visual Studio
           </a>
           <a
             href="#/demo"
@@ -251,6 +265,10 @@ export function App() {
       {isSideBySide ? (
         <main className="gn-main">
           <GnomadSideBySide onNavigate={navigate} />
+        </main>
+      ) : isStudio ? (
+        <main className="gn-main">
+          <VisualStudio />
         </main>
       ) : isDemo ? (
         <main className="gn-main">

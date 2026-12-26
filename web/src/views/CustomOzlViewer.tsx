@@ -1,5 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { OzlVcfReader, type QueryTelemetry, type StreamName, type VariantColumnarBatch } from '@ozl/vcf';
+import {
+  AlleleFrequencySpectrum,
+  VariantLollipopTrack,
+  extractVisualVariants,
+  filterVisualVariants,
+  type AfBucketId,
+  type VisualVariant,
+} from '@ozl/vcf-widgets';
+
+function parseOpenHashParams(): { url?: string; start?: number; end?: number } {
+  if (typeof window === 'undefined') return {};
+  const hash = window.location.hash;
+  const qIdx = hash.indexOf('?');
+  if (qIdx === -1) return {};
+  const sp = new URLSearchParams(hash.slice(qIdx + 1));
+  const url = sp.get('url')?.trim() || undefined;
+  const rawStart = sp.get('start');
+  const rawEnd = sp.get('end');
+  const start = rawStart ? parseInt(rawStart, 10) : undefined;
+  const end = rawEnd ? parseInt(rawEnd, 10) : undefined;
+  return {
+    url,
+    start: start && Number.isFinite(start) && start > 0 ? start : undefined,
+    end: end && Number.isFinite(end) && end > 0 ? end : undefined,
+  };
+}
 
 interface BuiltinPack {
   id: string;
@@ -102,6 +128,10 @@ export function CustomOzlViewer() {
     gtSummary?: { homRef: number; het: number; homAlt: number; other: number; samplePreview: string[] };
     telemetry: QueryTelemetry;
   } | null>(null);
+
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [showVisuals, setShowVisuals] = useState(true);
+  const [afBucket, setAfBucket] = useState<AfBucketId>('all');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -268,6 +298,18 @@ export function CustomOzlViewer() {
   }
 
   useEffect(() => {
+    const deep = parseOpenHashParams();
+    if (deep.url) {
+      const matched = builtins.find((b) => b.url === deep.url);
+      void openUrl(
+        deep.url,
+        matched?.label ?? deep.url,
+        deep.start ?? matched?.defaultStart,
+        deep.end ?? matched?.defaultEnd,
+        matched?.defaultHotCols
+      );
+      return;
+    }
     const first = builtins[0];
     void openUrl(first.url, first.label, first.defaultStart, first.defaultEnd, first.defaultHotCols);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,6 +321,24 @@ export function CustomOzlViewer() {
     for (const f of hotSpecs) m.set(f.name, f.type);
     return m;
   }, [hotSpecs]);
+
+  const visualVariants = useMemo<VisualVariant[]>(
+    () => (batch ? extractVisualVariants(batch) : []),
+    [batch]
+  );
+  const filteredVisual = useMemo(
+    () => filterVisualVariants(visualVariants, { afBucket }),
+    [visualVariants, afBucket]
+  );
+
+  function copyShareLink() {
+    if (!urlInput || urlInput.startsWith('local://')) return;
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const link = `${base}#/open?url=${encodeURIComponent(urlInput.trim())}&start=${startPos}&end=${endPos}`;
+    void navigator.clipboard?.writeText(link);
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 2000);
+  }
 
   const rowsShown = Math.min(batch?.count ?? 0, 200);
 
@@ -383,6 +443,24 @@ export function CustomOzlViewer() {
         >
           {loadingOpen ? 'Opening…' : 'Open URL'}
         </button>
+        <button
+          onClick={copyShareLink}
+          disabled={!urlInput.trim() || urlInput.startsWith('local://')}
+          title="Copy shareable #/open?url=...&start=...&end=... link"
+          style={{
+            padding: '8px 12px',
+            borderRadius: 6,
+            border: '1px solid #2563eb',
+            background: copiedShare ? '#16a34a' : '#eff6ff',
+            color: copiedShare ? '#fff' : '#1d4ed8',
+            fontWeight: 600,
+            fontSize: 13,
+            cursor: !urlInput.trim() || urlInput.startsWith('local://') ? 'not-allowed' : 'pointer',
+            opacity: !urlInput.trim() || urlInput.startsWith('local://') ? 0.5 : 1,
+          }}
+        >
+          {copiedShare ? 'Link Copied ✓' : 'Copy Share Link'}
+        </button>
         <input
           ref={fileInputRef}
           type="file"
@@ -408,6 +486,11 @@ export function CustomOzlViewer() {
         >
           Browse / Drop Local .vcf.ozl
         </button>
+        <div style={{ flex: '1 0 100%', fontSize: 11.5, color: '#64748b' }}>
+          Zero-backend sharing: host any <code>.vcf.ozl</code> on{' '}
+          <strong>Hugging Face Datasets</strong>, <strong>Zenodo</strong>, or <strong>Cloudflare R2</strong> (CORS + HTTP
+          Range) and share a direct <code>#/open?url=...&amp;start=...&amp;end=...</code> link.
+        </div>
       </div>
 
       {error && (
@@ -718,6 +801,102 @@ export function CustomOzlViewer() {
                   </div>
                 </div>
               ) : null}
+            </div>
+          )}
+
+          {/* Visual Overview Strip (@ozl/vcf-widgets) */}
+          {batch && visualVariants.length > 0 && (
+            <div
+              style={{
+                border: '1px solid #e2e8f0',
+                borderRadius: 8,
+                background: '#ffffff',
+                marginBottom: 14,
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '8px 12px',
+                  background: '#f8fafc',
+                  borderBottom: showVisuals ? '1px solid #e2e8f0' : 'none',
+                }}
+              >
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                  Visual Overview (<code>@ozl/vcf-widgets</code>){' '}
+                  {afBucket !== 'all' && (
+                    <span style={{ fontWeight: 500, color: '#2563eb' }}>
+                      · AF filter active ({filteredVisual.length.toLocaleString()} shown)
+                    </span>
+                  )}
+                </span>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  {afBucket !== 'all' && (
+                    <button
+                      onClick={() => setAfBucket('all')}
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: 5,
+                        border: 'none',
+                        background: '#dbeafe',
+                        color: '#1d4ed8',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Clear AF Filter
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowVisuals((x) => !x)}
+                    style={{
+                      padding: '2px 8px',
+                      borderRadius: 5,
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#334155',
+                      fontSize: 11.5,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {showVisuals ? 'Hide Charts' : 'Show Charts'}
+                  </button>
+                </div>
+              </div>
+              {showVisuals && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 2fr) minmax(260px, 1fr)',
+                    gap: 12,
+                    padding: 12,
+                    alignItems: 'start',
+                  }}
+                >
+                  <VariantLollipopTrack
+                    variants={filteredVisual}
+                    regionStart={startPos}
+                    regionEnd={endPos}
+                    selectedPos={selectedIdx !== null ? batch.pos[selectedIdx] : null}
+                    height={155}
+                    onSelectVariant={(v) => void handleInspectRow(v.index)}
+                    onBrushRange={(ns, ne) => {
+                      setStartPos(ns);
+                      setEndPos(ne);
+                      void runQuery(reader, ns, ne, selectedHotCols);
+                    }}
+                  />
+                  <AlleleFrequencySpectrum
+                    variants={visualVariants}
+                    activeBucket={afBucket}
+                    onSelectBucket={setAfBucket}
+                  />
+                </div>
+              )}
             </div>
           )}
 

@@ -1,10 +1,15 @@
-# ozl-vcf (v0.3)
+# ozl-vcf (v0.3 + `@ozl/vcf-widgets`)
 
-Seekable **OpenZL** VCF container (`.vcf.ozl`), **WASM + TypeScript** HTTP Range / local `Blob` reader (`@ozl/vcf`), and **gnomAD-style Explorer + self-serve `Open .vcf.ozl` Viewer** running live over static HTTP Range + CORS object storage.
+Seekable **OpenZL** VCF container (`.vcf.ozl`), **WASM + TypeScript** HTTP Range / local `Blob` reader (`@ozl/vcf`), **zero-dependency interactive visual widget library** (`@ozl/vcf-widgets`), and **Visual Studio + gnomAD Side-by-Side + self-serve `Open .vcf.ozl` Viewer** running live over static HTTP Range + CORS object storage.
 
-- **Live Public Demo (Cloud Run):** https://ozl-vcf-demo-1062625120557.us-west1.run.app (try **`#/open`** for zero-backend ClinVar, gnomAD v4.1, 1000G, custom URL, or local drag-and-drop `.vcf.ozl`)
+- **Live Public Demo (Cloud Run):** https://ozl-vcf-demo-1062625120557.us-west1.run.app
+  - **`#/`** — Side-by-side live comparison against `gnomad.broadinstitute.org`
+  - **`#/studio`** — **Visual Studio** powered by `@ozl/vcf-widgets` (interactive lollipop + drag-to-zoom brush, clickable AF spectrum & VEP/ClinVar cross-filters, gnomAD ancestry bars, and 2,504-sample HTML5 Canvas haplotype grid)
+  - **`#/open?url=...&start=...&end=...`** — Zero-backend shareable URL viewer (supports Hugging Face Datasets, Zenodo, Cloudflare R2, or local drag-and-drop via `Blob.slice()`)
+- **Zero-Build Web Components Embed Example:** [examples/embed-widgets/index.html](./examples/embed-widgets/index.html) (`<ozl-lollipop>`, `<ozl-af-spectrum>`, `<ozl-consequence-bar>`, `<ozl-ancestry-bars>`, `<ozl-genotype-strip>`)
 - **v0.3 4-Way Format Benchmark (`bgzip+tabix` vs `BCF+CSI` vs `VCF Zarr` vs `ozl-vcf`):** [benchmark/REPORT_V03.md](./benchmark/REPORT_V03.md) ([benchmark/v03_results.json](./benchmark/v03_results.json))
 - **v0.2 5-Chromosome & Network-Latency Report:** [benchmark/REPORT.md](./benchmark/REPORT.md) ([benchmark/results.json](./benchmark/results.json))
+- **Next-Gen Engineering Roadmap (`OZLVCF04`, PBWT, Wasm32, 3D Mol*, `ozl-h5ad` / `ozl-eval`):** [docs/NEXT_GEN_IDEAS.md](./docs/NEXT_GEN_IDEAS.md)
 
 ---
 

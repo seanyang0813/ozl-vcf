@@ -13,6 +13,7 @@ web/node_modules/
 packages/ozl-vcf/node_modules/
 web/dist/
 packages/ozl-vcf/dist/
+packages/ozl-vcf-widgets/dist/
 
 # Cloud Run staging & local runtime files
 cloudrun-deploy/

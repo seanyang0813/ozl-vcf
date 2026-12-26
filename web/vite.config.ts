@@ -7,12 +7,13 @@ export default defineConfig({
     global: 'globalThis',
   },
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       buffer: 'buffer/',
     },
   },
   optimizeDeps: {
-    exclude: ['@ozl/vcf'],
+    exclude: ['@ozl/vcf', '@ozl/vcf-widgets'],
   },
   build: {
     target: 'es2022',

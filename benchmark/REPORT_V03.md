@@ -1,6 +1,6 @@
 # ozl-vcf v0.3 — Dual-Dataset & 4-Way Format Benchmark Report
 
-Generated: 2026-12-25T17:32:00.873Z
+Generated: 2026-12-26T02:57:45.843Z
 
 ## 1. Storage Size & Object Count (4-Way Comparison)
 

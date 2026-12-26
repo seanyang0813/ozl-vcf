@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ozl/vcf-widgets — Zero-Build Web Components Embed</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        margin: 0;
+        padding: 24px;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        display: grid;
+        gap: 14px;
+      }
+      .card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 14px;
+      }
+      .meta {
+        font-size: 12.5px;
+        color: #475569;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@ozl/vcf": "../../packages/ozl-vcf/dist/index.js",
+          "@ozl/vcf-widgets": "../../packages/ozl-vcf-widgets/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <h2 style="margin: 0 0 6px; font-size: 18px">
+          Zero-Build Genomic Figures via <code>&lt;ozl-*&gt;</code> Web Components
+        </h2>
+        <div id="status" class="meta">Loading .vcf.ozl via HTTP Range…</div>
+      </div>
+
+      <div class="card">
+        <ozl-lollipop id="lollipop"></ozl-lollipop>
+      </div>
+
+      <div class="grid2">
+        <div class="card"><ozl-af-spectrum id="spectrum"></ozl-af-spectrum></div>
+        <div class="card"><ozl-consequence-bar id="consequence"></ozl-consequence-bar></div>
+      </div>
+
+      <div class="card">
+        <ozl-ancestry-bars id="ancestry"></ozl-ancestry-bars>
+      </div>
+    </div>
+
+    <script type="module">
+      import { OzlVcfReader } from '@ozl/vcf';
+      import { extractVisualVariants, filterVisualVariants, registerOzlWidgets } from '@ozl/vcf-widgets';
+
+      registerOzlWidgets();
+
+      const params = new URLSearchParams(window.location.search);
+      const url = params.get('url') || '/data/corpus/gnomad_v41_chr21_demo.vcf.ozl';
+      const start = parseInt(params.get('start') || '25880000', 10);
+      const end = parseInt(params.get('end') || '26172000', 10);
+
+      const statusEl = document.getElementById('status');
+      const lollipopEl = document.getElementById('lollipop');
+      const spectrumEl = document.getElementById('spectrum');
+      const consequenceEl = document.getElementById('consequence');
+      const ancestryEl = document.getElementById('ancestry');
+
+      let allVariants = [];
+      let afBucket = 'all';
+      let category = 'all';
+      let selected = null;
+      let regionStart = start;
+      let regionEnd = end;
+
+      function renderAll() {
+        const filtered = filterVisualVariants(allVariants, { afBucket, category });
+        lollipopEl.data = {
+          variants: filtered,
+          regionStart,
+          regionEnd,
+          selectedPos: selected?.pos ?? null,
+          height: 200,
+        };
+        spectrumEl.data = { variants: allVariants, activeBucket: afBucket };
+        consequenceEl.data = { variants: allVariants, activeCategory: category };
+        if (selected) ancestryEl.variant = selected;
+      }
+
+      const reader = await OzlVcfReader.open(url, { wasmUrl: '/ozl_dec.wasm' });
+      const hotNames = (reader.header.hot_info_fields || []).map((f) => f.name);
+      const streams = ['pos', 'alleles', 'qual', 'af', ...hotNames.map((n) => `info:${n}`)];
+
+      async function loadRegion(s, e) {
+        regionStart = s;
+        regionEnd = e;
+        const { variants, telemetry } = await reader.queryRegion(s, e, streams);
+        allVariants = extractVisualVariants(variants);
+        selected = allVariants.find((v) => v.ancestryAf && v.af > 0) || allVariants[0] || null;
+        statusEl.textContent = `${reader.header.contig}:${s.toLocaleString()}-${e.toLocaleString()} · ${
+          allVariants.length
+        } variants · ${(telemetry.bytesTransferred / 1024).toFixed(1)} KB wire · ${telemetry.httpRequests} Range reqs · ${(
+          telemetry.fetchMs + telemetry.decodeMs
+        ).toFixed(1)} ms`;
+        renderAll();
+      }
+
+      lollipopEl.addEventListener('ozl-select-variant', (e) => {
+        selected = e.detail;
+        renderAll();
+      });
+      lollipopEl.addEventListener('ozl-brush-range', (e) => {
+        void loadRegion(e.detail.start, e.detail.end);
+      });
+      spectrumEl.addEventListener('ozl-select-bucket', (e) => {
+        afBucket = e.detail;
+        renderAll();
+      });
+      consequenceEl.addEventListener('ozl-select-category', (e) => {
+        category = e.detail;
+        renderAll();
+      });
+
+      await loadRegion(start, end);
+    </script>
+  </body>
+</html>

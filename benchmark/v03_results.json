@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T17:32:00.873Z",
+  "generatedAt": "2026-12-26T02:57:45.843Z",
   "storageMatrix": [
     {
       "id": "clinvar_chr17",
@@ -116,8 +116,8 @@
       "telemetry": {
         "bytesTransferred": 151144,
         "httpRequests": 2,
-        "fetchMs": 1.1496539999999982,
-        "decodeMs": 71.432739,
+        "fetchMs": 3.6383120000000417,
+        "decodeMs": 89.46440000000007,
         "regionsRequested": 1,
         "uniqueChunks": 6,
         "coalescedRequests": 2,
@@ -141,8 +141,8 @@
       "telemetry": {
         "bytesTransferred": 167667,
         "httpRequests": 2,
-        "fetchMs": 0.7362190000000055,
-        "decodeMs": 23.642385999999988,
+        "fetchMs": 2.1345709999998235,
+        "decodeMs": 23.82466400000021,
         "regionsRequested": 1,
         "uniqueChunks": 6,
         "coalescedRequests": 2,
@@ -156,10 +156,10 @@
       "region": "17:41196312-42196312",
       "variants": 18161,
       "bgzipBytes": 1008927,
-      "bcfBytes": 1137348,
+      "bcfBytes": 1137347,
       "ozlBytes": 175178,
       "ozlHttpRequests": 2,
-      "ozlDecodeMs": 47.56,
+      "ozlDecodeMs": 32.35,
       "reductionVsBgzip": 5.8,
       "reductionVsBcf": 6.5
     },
@@ -168,10 +168,10 @@
       "region": "chr21:25500000-26500000",
       "variants": 46363,
       "bgzipBytes": 40859882,
-      "bcfBytes": 31230273,
+      "bcfBytes": 31230263,
       "ozlBytes": 452865,
       "ozlHttpRequests": 2,
-      "ozlDecodeMs": 73.24,
+      "ozlDecodeMs": 46.63,
       "reductionVsBgzip": 90.2,
       "reductionVsBcf": 69
     },
@@ -180,10 +180,10 @@
       "region": "chr21:25500000-30500000",
       "variants": 180975,
       "bgzipBytes": 151462267,
-      "bcfBytes": 114624347,
+      "bcfBytes": 114624341,
       "ozlBytes": 1704339,
       "ozlHttpRequests": 2,
-      "ozlDecodeMs": 300.2,
+      "ozlDecodeMs": 218.65,
       "reductionVsBgzip": 88.9,
       "reductionVsBcf": 67.3
     },
@@ -195,7 +195,7 @@
       "bcfBytes": null,
       "ozlBytes": 432823,
       "ozlHttpRequests": 2,
-      "ozlDecodeMs": 117.09,
+      "ozlDecodeMs": 74.4,
       "reductionVsBgzip": 94.4,
       "reductionVsBcf": null
     },
@@ -204,10 +204,10 @@
       "region": "17:41196312-42196312",
       "variants": 28185,
       "bgzipBytes": 5122732,
-      "bcfBytes": 4314475,
+      "bcfBytes": 4314470,
       "ozlBytes": 83188,
       "ozlHttpRequests": 1,
-      "ozlDecodeMs": 26.95,
+      "ozlDecodeMs": 17.65,
       "reductionVsBgzip": 61.6,
       "reductionVsBcf": 51.9
     }
