@@ -1,0 +1,278 @@
+{
+  "generatedAt": "2026-12-26T07:06:13Z",
+  "pyarrowVersion": "27.0.0",
+  "cases": [
+    {
+      "id": "clinvar_chr17",
+      "label": "ClinVar GRCh37 chr17 (279,327 variants, 8 Hot INFO)",
+      "numVariants": 279488,
+      "bgzipBytes": 12600352,
+      "ozlBytes": 9848521,
+      "parquetConfigs": {
+        "zstd3_rg3072": {
+          "fileBytes": 15385017,
+          "writeSecs": 0.614,
+          "ratioVsBgzip": 0.82
+        },
+        "zstd3_rg16384": {
+          "fileBytes": 14932848,
+          "writeSecs": 0.417,
+          "ratioVsBgzip": 0.84
+        },
+        "zstd15_rg16384": {
+          "fileBytes": 11295513,
+          "writeSecs": 7.165,
+          "ratioVsBgzip": 1.12
+        }
+      },
+      "queries": [
+        {
+          "name": "BRCA1 (81 kb)",
+          "start": 41196312,
+          "end": 41277500,
+          "ozlVcf": {
+            "file_bytes": 9848521,
+            "header_plus_index_bytes": 20443,
+            "overlapping_chunks": 6,
+            "raw_span_count": 48,
+            "raw_wire_bytes": 129085,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 151144
+          },
+          "parquetRg3072": {
+            "file_bytes": 15385017,
+            "footer_bytes": 245537,
+            "num_row_groups": 91,
+            "overlapping_row_groups": 6,
+            "raw_col_chunks": 60,
+            "raw_wire_bytes": 187325,
+            "coalesced_requests_16k": 6,
+            "coalesced_wire_bytes_16k": 278944
+          },
+          "parquetRg16384": {
+            "file_bytes": 14932848,
+            "footer_bytes": 49050,
+            "num_row_groups": 18,
+            "overlapping_row_groups": 2,
+            "raw_col_chunks": 20,
+            "raw_wire_bytes": 306352,
+            "coalesced_requests_16k": 4,
+            "coalesced_wire_bytes_16k": 306352
+          },
+          "parquetRg16384Z15": {
+            "file_bytes": 11295513,
+            "footer_bytes": 49048,
+            "num_row_groups": 18,
+            "overlapping_row_groups": 2,
+            "raw_col_chunks": 20,
+            "raw_wire_bytes": 232089,
+            "coalesced_requests_16k": 4,
+            "coalesced_wire_bytes_16k": 232089
+          }
+        },
+        {
+          "name": "chr17 1 Mb pan (41M-42M)",
+          "start": 41000000,
+          "end": 42000000,
+          "ozlVcf": {
+            "file_bytes": 9848521,
+            "header_plus_index_bytes": 20443,
+            "overlapping_chunks": 6,
+            "raw_span_count": 48,
+            "raw_wire_bytes": 129085,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 151144
+          },
+          "parquetRg3072": {
+            "file_bytes": 15385017,
+            "footer_bytes": 245537,
+            "num_row_groups": 91,
+            "overlapping_row_groups": 6,
+            "raw_col_chunks": 60,
+            "raw_wire_bytes": 187325,
+            "coalesced_requests_16k": 6,
+            "coalesced_wire_bytes_16k": 278944
+          },
+          "parquetRg16384": {
+            "file_bytes": 14932848,
+            "footer_bytes": 49050,
+            "num_row_groups": 18,
+            "overlapping_row_groups": 2,
+            "raw_col_chunks": 20,
+            "raw_wire_bytes": 306352,
+            "coalesced_requests_16k": 4,
+            "coalesced_wire_bytes_16k": 306352
+          },
+          "parquetRg16384Z15": {
+            "file_bytes": 11295513,
+            "footer_bytes": 49048,
+            "num_row_groups": 18,
+            "overlapping_row_groups": 2,
+            "raw_col_chunks": 20,
+            "raw_wire_bytes": 232089,
+            "coalesced_requests_16k": 4,
+            "coalesced_wire_bytes_16k": 232089
+          }
+        },
+        {
+          "name": "chr17 10 Mb wide pan (35M-45M)",
+          "start": 35000000,
+          "end": 45000000,
+          "ozlVcf": {
+            "file_bytes": 9848521,
+            "header_plus_index_bytes": 20443,
+            "overlapping_chunks": 20,
+            "raw_span_count": 160,
+            "raw_wire_bytes": 352046,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 441451
+          },
+          "parquetRg3072": {
+            "file_bytes": 15385017,
+            "footer_bytes": 245537,
+            "num_row_groups": 91,
+            "overlapping_row_groups": 20,
+            "raw_col_chunks": 200,
+            "raw_wire_bytes": 529483,
+            "coalesced_requests_16k": 22,
+            "coalesced_wire_bytes_16k": 813991
+          },
+          "parquetRg16384": {
+            "file_bytes": 14932848,
+            "footer_bytes": 49050,
+            "num_row_groups": 18,
+            "overlapping_row_groups": 5,
+            "raw_col_chunks": 50,
+            "raw_wire_bytes": 700384,
+            "coalesced_requests_16k": 10,
+            "coalesced_wire_bytes_16k": 700384
+          },
+          "parquetRg16384Z15": {
+            "file_bytes": 11295513,
+            "footer_bytes": 49048,
+            "num_row_groups": 18,
+            "overlapping_row_groups": 5,
+            "raw_col_chunks": 50,
+            "raw_wire_bytes": 523300,
+            "coalesced_requests_16k": 10,
+            "coalesced_wire_bytes_16k": 523300
+          }
+        }
+      ]
+    },
+    {
+      "id": "gnomad_v41_chr21_demo",
+      "label": "gnomAD v4.1 Exomes chr21 APP/SOD1 (11 Hot INFO)",
+      "numVariants": 29080,
+      "bgzipBytes": 27713163,
+      "ozlBytes": 12323530,
+      "parquetConfigs": {
+        "zstd3_rg3072": {
+          "fileBytes": 17346005,
+          "writeSecs": 0.492,
+          "ratioVsBgzip": 1.6
+        },
+        "zstd3_rg16384": {
+          "fileBytes": 17317335,
+          "writeSecs": 0.429,
+          "ratioVsBgzip": 1.6
+        },
+        "zstd15_rg16384": {
+          "fileBytes": 12644290,
+          "writeSecs": 16.101,
+          "ratioVsBgzip": 2.19
+        }
+      },
+      "queries": [
+        {
+          "name": "APP gene (292 kb)",
+          "start": 25880000,
+          "end": 26172000,
+          "ozlVcf": {
+            "file_bytes": 12323530,
+            "header_plus_index_bytes": 4466,
+            "overlapping_chunks": 5,
+            "raw_span_count": 70,
+            "raw_wire_bytes": 127771,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 137722
+          },
+          "parquetRg3072": {
+            "file_bytes": 17346005,
+            "footer_bytes": 20236,
+            "num_row_groups": 10,
+            "overlapping_row_groups": 5,
+            "raw_col_chunks": 80,
+            "raw_wire_bytes": 209844,
+            "coalesced_requests_16k": 5,
+            "coalesced_wire_bytes_16k": 257826
+          },
+          "parquetRg16384": {
+            "file_bytes": 17317335,
+            "footer_bytes": 5671,
+            "num_row_groups": 2,
+            "overlapping_row_groups": 1,
+            "raw_col_chunks": 16,
+            "raw_wire_bytes": 217501,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 228368
+          },
+          "parquetRg16384Z15": {
+            "file_bytes": 12644290,
+            "footer_bytes": 5669,
+            "num_row_groups": 2,
+            "overlapping_row_groups": 1,
+            "raw_col_chunks": 16,
+            "raw_wire_bytes": 185258,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 196049
+          }
+        },
+        {
+          "name": "APP+SOD1 5 Mb pan (25M-30M)",
+          "start": 25000000,
+          "end": 30000000,
+          "ozlVcf": {
+            "file_bytes": 12323530,
+            "header_plus_index_bytes": 4466,
+            "overlapping_chunks": 5,
+            "raw_span_count": 70,
+            "raw_wire_bytes": 127771,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 137722
+          },
+          "parquetRg3072": {
+            "file_bytes": 17346005,
+            "footer_bytes": 20236,
+            "num_row_groups": 10,
+            "overlapping_row_groups": 5,
+            "raw_col_chunks": 80,
+            "raw_wire_bytes": 209844,
+            "coalesced_requests_16k": 5,
+            "coalesced_wire_bytes_16k": 257826
+          },
+          "parquetRg16384": {
+            "file_bytes": 17317335,
+            "footer_bytes": 5671,
+            "num_row_groups": 2,
+            "overlapping_row_groups": 1,
+            "raw_col_chunks": 16,
+            "raw_wire_bytes": 217501,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 228368
+          },
+          "parquetRg16384Z15": {
+            "file_bytes": 12644290,
+            "footer_bytes": 5669,
+            "num_row_groups": 2,
+            "overlapping_row_groups": 1,
+            "raw_col_chunks": 16,
+            "raw_wire_bytes": 185258,
+            "coalesced_requests_16k": 2,
+            "coalesced_wire_bytes_16k": 196049
+          }
+        }
+      ]
+    }
+  ]
+}

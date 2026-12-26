@@ -311,7 +311,23 @@ export class OzlVcfReader {
     endExclusive: number,
     telemetry: QueryTelemetry
   ): Promise<Uint8Array> {
+    // Safari + Hugging Face Xet CDN edges can return 403 on an exact full-file
+    // Range: bytes=0-(fileSize-1) request. Split into two sub-ranges if that occurs.
+    if (this.fileSize > 2 && start === 0 && endExclusive >= this.fileSize) {
+      const mid = Math.floor(endExclusive / 2);
+      const [a, b] = await Promise.all([
+        this.fetchRange(0, mid, telemetry),
+        this.fetchRange(mid, endExclusive, telemetry),
+      ]);
+      const combined = new Uint8Array(a.byteLength + b.byteLength);
+      combined.set(a, 0);
+      combined.set(b, a.byteLength);
+      return combined;
+    }
+
     const t0 = nowMs();
+    // Always fetch this.url verbatim so S3/GCS/R2 presigned query parameters
+    // (X-Amz-Signature, X-Goog-Signature, etc.) remain untouched.
     const res = await this.fetchFn(this.url, {
       headers: buildRangeHeaders(`bytes=${start}-${endExclusive - 1}`, this.bearerToken),
       cache: this.cacheMode,

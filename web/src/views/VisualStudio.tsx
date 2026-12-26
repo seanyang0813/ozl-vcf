@@ -12,16 +12,21 @@ import {
   ParsedInfoPanel,
   VariantDensityBrush,
   VariantLollipopTrack,
+  exportGenotypeSvg,
   exportPublicationSvg,
   exportVariantsToCsv,
   exportVariantsToVcf,
   extractVisualVariants,
+  fetchEnsemblGeneModel,
   filterVisualVariants,
   getCategoryColor,
   parseGff3GeneModels,
+  parseLocalVcfFile,
   type AfBucketId,
   type GeneModel,
   type ImpactCategory,
+  type JournalWidthPreset,
+  type LocalVcfParseResult,
   type OzlFigureView,
   type PaletteMode,
   type VisualVariant,
@@ -269,8 +274,16 @@ export function VisualStudio() {
   const [activeFigureId, setActiveFigureId] = useState<string | null>(null);
   const [activeCaption, setActiveCaption] = useState<string>('');
   const [gff3Notice, setGff3Notice] = useState<string | null>(null);
+  const [journalWidth, setJournalWidth] = useState<JournalWidthPreset>('180mm');
+  const [localVcf, setLocalVcf] = useState<LocalVcfParseResult | null>(null);
+  const [dragOver, setDragOver] = useState<boolean>(false);
 
-  // Optional dual-track ClinVar overlay (for 1000G BRCA1 on matching GRCh37 coordinates)
+  // Live Ensembl REST gene track lookup
+  const [ensemblSymbol, setEnsemblSymbol] = useState<string>('');
+  const [ensemblAssembly, setEnsemblAssembly] = useState<'GRCh38' | 'GRCh37'>('GRCh38');
+  const [ensemblLoading, setEnsemblLoading] = useState<boolean>(false);
+
+  // Optional dual-track ClinVar overlay (for 1000G BRCA1 or local chr17 VCFs)
   const [overlayEnabled, setOverlayEnabled] = useState<boolean>(false);
   const [overlayVariants, setOverlayVariants] = useState<VisualVariant[]>([]);
   const [overlayTelemetry, setOverlayTelemetry] = useState<QueryTelemetry | null>(null);
@@ -393,6 +406,7 @@ export function VisualStudio() {
       setActiveId(preset.id);
       setActiveTitle(preset.label);
       setActiveGene(preset.geneModel);
+      setLocalVcf(null);
       setAfBucket('all');
       setCategory('all');
       setPassOnly(false);
@@ -438,21 +452,68 @@ export function VisualStudio() {
       setTextFilter('');
       setOverlayEnabled(false);
       setOverlayVariants([]);
+      setOverlayTelemetry(null);
+      setColdInfoDetail(null);
+      setGtDetail(null);
       setLoading(true);
       setError(null);
+      const lower = file.name.toLowerCase();
       try {
-        const rdr = await OzlVcfReader.openFile(file, {
-          wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm`,
-        });
-        const first = rdr.chunks[0];
-        const last = rdr.chunks[rdr.chunks.length - 1];
-        const s = first ? first.startPos : 1;
-        const e = first ? Math.min(first.startPos + 250000, last?.endPos ?? first.endPos) : 250000;
-        const hot = (rdr.header.hot_info_fields ?? []).slice(0, 10).map((f) => f.name);
-        setReader(rdr);
-        setActiveHotStreams(hot);
-        setDefaultSpan({ start: s, end: e });
-        await runRegionQuery(rdr, s, e, hot, 'local');
+        if (lower.endsWith('.ozl')) {
+          setLocalVcf(null);
+          const rdr = await OzlVcfReader.openFile(file, {
+            wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm`,
+          });
+          const first = rdr.chunks[0];
+          const last = rdr.chunks[rdr.chunks.length - 1];
+          const s = first ? first.startPos : 1;
+          const e = first ? Math.min(first.startPos + 250000, last?.endPos ?? first.endPos) : 250000;
+          const hot = (rdr.header.hot_info_fields ?? []).slice(0, 10).map((f) => f.name);
+          setReader(rdr);
+          setActiveHotStreams(hot);
+          setDefaultSpan({ start: s, end: e });
+          await runRegionQuery(rdr, s, e, hot, 'local');
+        } else {
+          // Zero-CLI in-browser .vcf / .vcf.gz parser (DecompressionStream, zero upload)
+          const t0 = performance.now();
+          const parsed = await parseLocalVcfFile(file, { maxVariants: 80000 });
+          const parseMs = performance.now() - t0;
+          setReader(null);
+          setLocalVcf(parsed);
+          setActiveHotStreams([]);
+          const s = parsed.minPos;
+          const e = Math.max(parsed.minPos + 1000, parsed.maxPos);
+          setDefaultSpan({ start: s, end: e });
+          setRegion({ start: s, end: e });
+          setAllVariants(parsed.variants);
+          setTelemetry({
+            bytesTransferred: parsed.fileSizeBytes,
+            httpRequests: 0,
+            fetchMs: 0,
+            decodeMs: parseMs,
+          });
+          // Auto-attach canonical gene model if local VCF overlaps APP or BRCA1
+          const normC = parsed.contig.replace(/^chr/i, '');
+          if (normC === '17' && s <= 41277500 && e >= 41196312) {
+            setActiveGene(CANONICAL_GENES.BRCA1_GRCh37);
+          } else if (normC === '21' && s <= 26172000 && e >= 25880000) {
+            setActiveGene(CANONICAL_GENES.APP_GRCh38);
+          }
+          const def = pickDefaultVariant(parsed.variants, 'local');
+          setSelected(def);
+          if (def && parsed.sampleNames.length > 0 && parsed.genotypesByIndex) {
+            const gts = parsed.genotypesByIndex.get(def.index);
+            if (gts) {
+              setGtDetail({
+                pos: def.pos,
+                gtStrings: gts,
+                sampleNames: parsed.sampleNames,
+                telemetry: { bytesTransferred: 0, httpRequests: 0, fetchMs: 0, decodeMs: 0 },
+              });
+            }
+          }
+          setLoading(false);
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
         setLoading(false);
@@ -467,6 +528,14 @@ export function VisualStudio() {
   }, []);
 
   const currentPreset = useMemo(() => presets.find((p) => p.id === activeId), [presets, activeId]);
+  const activeContig = reader?.header.contig ?? localVcf?.contig ?? 'chr1';
+  const activeSampleCount = reader ? reader.header.num_samples : (localVcf?.sampleNames.length ?? 0);
+  const localClinvarOverlayUrl = useMemo(() => {
+    if (!localVcf) return undefined;
+    const norm = localVcf.contig.replace(/^chr/i, '');
+    return norm === '17' ? `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl` : undefined;
+  }, [localVcf, dataBase]);
+  const effectiveClinvarOverlayUrl = currentPreset?.clinvarOverlayUrl ?? localClinvarOverlayUrl;
 
   const filteredVariants = useMemo(
     () =>
@@ -481,17 +550,25 @@ export function VisualStudio() {
 
   const handleBrushRange = useCallback(
     (s: number, e: number) => {
-      if (!reader) return;
-      void runRegionQuery(
-        reader,
-        s,
-        e,
-        activeHotStreams,
-        activeId,
-        overlayEnabled ? currentPreset?.clinvarOverlayUrl : undefined
-      );
+      if (reader) {
+        void runRegionQuery(
+          reader,
+          s,
+          e,
+          activeHotStreams,
+          activeId,
+          overlayEnabled ? effectiveClinvarOverlayUrl : undefined
+        );
+      } else if (localVcf) {
+        const sliced = localVcf.variants.filter((v) => v.pos >= s && v.pos <= e);
+        setAllVariants(sliced);
+        setRegion({ start: s, end: e });
+        if (overlayEnabled && effectiveClinvarOverlayUrl) {
+          void loadClinvarOverlay(effectiveClinvarOverlayUrl, s, e);
+        }
+      }
     },
-    [reader, activeHotStreams, activeId, overlayEnabled, currentPreset, runRegionQuery]
+    [reader, localVcf, activeHotStreams, activeId, overlayEnabled, effectiveClinvarOverlayUrl, runRegionQuery, loadClinvarOverlay]
   );
 
   const handleSelectExon = useCallback(
@@ -509,11 +586,23 @@ export function VisualStudio() {
       setColdInfoDetail(null);
       if (reader && reader.header.num_samples > 0) {
         void loadGenotypesFor(reader, v);
+      } else if (localVcf && localVcf.sampleNames.length > 0 && localVcf.genotypesByIndex) {
+        const gts = localVcf.genotypesByIndex.get(v.index);
+        if (gts) {
+          setGtDetail({
+            pos: v.pos,
+            gtStrings: gts,
+            sampleNames: localVcf.sampleNames,
+            telemetry: { bytesTransferred: 0, httpRequests: 0, fetchMs: 0, decodeMs: 0 },
+          });
+        } else {
+          setGtDetail(null);
+        }
       } else {
         setGtDetail(null);
       }
     },
-    [reader, loadGenotypesFor]
+    [reader, localVcf, loadGenotypesFor]
   );
 
   function triggerDownload(content: string, mime: string, filename: string) {
@@ -539,9 +628,9 @@ export function VisualStudio() {
     if (filteredVariants.length === 0) return;
     triggerDownload(
       exportVariantsToVcf(filteredVariants, {
-        sourceUrl: reader?.url,
-        assembly: activeGene?.assembly,
-        contig: reader?.header.contig,
+        sourceUrl: reader?.url ?? (localVcf ? `local://${localVcf.fileName}` : undefined),
+        assembly: activeGene?.assembly ?? (localVcf && localVcf.assembly !== 'unknown' ? localVcf.assembly : undefined),
+        contig: activeContig,
       }),
       'text/plain;charset=utf-8;',
       `ozl-vcf_${activeId}_${region.start}-${region.end}_${filteredVariants.length}vars.vcf`
@@ -549,34 +638,73 @@ export function VisualStudio() {
   }
 
   function handleExportSvg() {
-    if (!reader || filteredVariants.length === 0) return;
+    if ((!reader && !localVcf) || filteredVariants.length === 0) return;
     const svgText = exportPublicationSvg({
       title: activeTitle,
       subtitle:
         activeCaption ||
-        `${reader.header.contig}:${region.start.toLocaleString()}–${region.end.toLocaleString()} · ${filteredVariants.length.toLocaleString()} variants${
+        `${activeContig}:${region.start.toLocaleString()}–${region.end.toLocaleString()} · ${filteredVariants.length.toLocaleString()} variants${
           passOnly ? ' (PASS only)' : ''
         }`,
-      contig: reader.header.contig,
+      contig: activeContig,
       regionStart: region.start,
       regionEnd: region.end,
       variants: filteredVariants,
       gene: activeGene,
       selectedVariant: selected,
       palette,
-      provenance: `Generated by ozl-vcf (OZLVCF0${reader.version}) · Palette: ${palette} · Editable vector SVG`,
+      journalWidth,
+      provenance: reader
+        ? `Generated by ozl-vcf (OZLVCF0${reader.version}) · Width: ${journalWidth} · Palette: ${palette} · Editable vector SVG`
+        : `Generated by ozl-vcf (Local ${localVcf?.fileName}, ${localVcf?.assembly}) · Width: ${journalWidth} · Palette: ${palette}`,
     });
     triggerDownload(
       svgText,
       'image/svg+xml;charset=utf-8;',
-      `ozl-vcf_figure_${activeId}_${region.start}-${region.end}.svg`
+      `ozl-vcf_figure_${activeId}_${journalWidth}_${region.start}-${region.end}.svg`
     );
+  }
+
+  function handleExportHaplotypeSvg() {
+    if (!selected || !gtDetail) return;
+    const svgText = exportGenotypeSvg({
+      contig: selected.contig,
+      pos: selected.pos,
+      gtStrings: gtDetail.gtStrings,
+      sortByGenotype: true,
+      palette,
+    });
+    triggerDownload(
+      svgText,
+      'image/svg+xml;charset=utf-8;',
+      `ozl-vcf_haplotypes_${selected.contig}_${selected.pos}_${gtDetail.gtStrings.length}s.svg`
+    );
+  }
+
+  async function handleLookupEnsemblGene() {
+    const sym = ensemblSymbol.trim();
+    if (!sym) return;
+    setEnsemblLoading(true);
+    setError(null);
+    try {
+      const model = await fetchEnsemblGeneModel(sym, ensemblAssembly);
+      setActiveGene(model);
+      setGff3Notice(
+        `Loaded ${model.symbol} (${model.transcript}, ${model.assembly}, ${model.exons.length} exons${
+          model.cdsStart !== undefined ? ', CDS+UTR + 55 bp NMD zone' : ''
+        }) live from Ensembl REST`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setEnsemblLoading(false);
+    }
   }
 
   async function handleLoadGff3File(file: File) {
     try {
       const txt = await file.text();
-      const models = parseGff3GeneModels(txt, { contig: reader?.header.contig });
+      const models = parseGff3GeneModels(txt, { contig: activeContig });
       if (models.length === 0) {
         const allModels = parseGff3GeneModels(txt);
         if (allModels.length > 0) {
@@ -601,7 +729,7 @@ export function VisualStudio() {
     setAfBucket(fv.afBucket ?? 'all');
     setCategory(fv.category ?? 'all');
     if (fv.palette) setPalette(fv.palette);
-    if (reader && (fv.start !== region.start || fv.end !== region.end)) {
+    if ((reader || localVcf) && (fv.start !== region.start || fv.end !== region.end)) {
       handleBrushRange(fv.start, fv.end);
     }
   }
@@ -611,7 +739,31 @@ export function VisualStudio() {
   const rowsShown = Math.min(filteredVariants.length, 120);
 
   return (
-    <div style={{ maxWidth: 1240, margin: '0 auto', padding: '22px 20px 64px', color: '#0f172a' }}>
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) {
+          if (/\.(gff|gff3|gtf)$/i.test(f.name)) void handleLoadGff3File(f);
+          else void openLocalFile(f);
+        }
+      }}
+      style={{
+        maxWidth: 1240,
+        margin: '0 auto',
+        padding: '22px 20px 64px',
+        color: '#0f172a',
+        outline: dragOver ? '2px dashed #2563eb' : 'none',
+        outlineOffset: -6,
+        borderRadius: 12,
+      }}
+    >
       {/* Header */}
       <div
         style={{
@@ -641,8 +793,9 @@ export function VisualStudio() {
             </span>
           </div>
           <p style={{ margin: 0, color: '#475569', fontSize: 13.5 }}>
-            Zero-backend interactive figures for papers &amp; cohorts. Click exons or drag to zoom, export Illustrator-ready
-            vector SVGs &amp; filtered <code>.vcf</code>/CSV, drop any species&apos; <code>.gff3</code> gene track, and pin permanent Hugging Face links.
+            Zero-backend interactive figures for papers &amp; cohorts. Drop any local <code>.vcf</code>, <code>.vcf.gz</code>, or{' '}
+            <code>.vcf.ozl</code> (zero upload, no CLI needed), export journal-width Illustrator SVGs &amp; filtered <code>.vcf</code>/CSV,
+            load any Ensembl or <code>.gff3</code> gene track, and pin permanent Hugging Face links.
           </p>
         </div>
 
@@ -650,7 +803,7 @@ export function VisualStudio() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".ozl,.vcf.ozl"
+            accept=".ozl,.vcf.ozl,.vcf,.vcf.gz,.gz"
             style={{ display: 'none' }}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -669,6 +822,7 @@ export function VisualStudio() {
           />
           <button
             onClick={() => fileInputRef.current?.click()}
+            title="Zero-upload local viewer: supports raw .vcf, .vcf.gz (via browser DecompressionStream), and .vcf.ozl"
             style={{
               padding: '6px 10px',
               borderRadius: 7,
@@ -680,7 +834,7 @@ export function VisualStudio() {
               cursor: 'pointer',
             }}
           >
-            Open .vcf.ozl
+            Open .vcf / .vcf.gz / .ozl
           </button>
           <button
             onClick={() => gff3InputRef.current?.click()}
@@ -698,10 +852,31 @@ export function VisualStudio() {
           >
             Load .gff3 Track
           </button>
+          <select
+            aria-label="Journal SVG Width Preset"
+            value={journalWidth}
+            onChange={(e) => setJournalWidth(e.target.value as JournalWidthPreset)}
+            title="Physical journal figure width for Illustrator/Inkscape SVG export"
+            style={{
+              padding: '5px 7px',
+              borderRadius: 7,
+              border: '1px solid #c4b5fd',
+              background: '#faf5ff',
+              color: '#5b21b6',
+              fontSize: 11.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <option value="89mm">89 mm (1-col)</option>
+            <option value="136mm">136 mm (1.5-col)</option>
+            <option value="180mm">180 mm (2-col)</option>
+            <option value="screen">Screen (960px)</option>
+          </select>
           <button
             onClick={handleExportSvg}
             disabled={filteredVariants.length === 0}
-            title="Download editable publication-grade vector SVG (sans-serif text, Okabe-Ito palette support)"
+            title="Download Illustrator/Inkscape-editable vector SVG (physical mm width, semantic layers, zero rgba, 1D label de-collision)"
             style={{
               padding: '6px 10px',
               borderRadius: 7,
@@ -1010,6 +1185,80 @@ export function VisualStudio() {
         </div>
       )}
 
+      {/* Zero-CLI Local .vcf / .vcf.gz Summary + Build Mismatch & Indel Warnings */}
+      {localVcf && (
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: 8,
+            background: '#f8fafc',
+            border: '1px solid #cbd5e1',
+            fontSize: 12.5,
+            marginBottom: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <span
+              style={{
+                padding: '2px 8px',
+                borderRadius: 99,
+                background: '#dcfce7',
+                color: '#166534',
+                fontWeight: 700,
+                fontSize: 11,
+              }}
+            >
+              Zero-Upload Local VCF
+            </span>
+            <span>
+              <strong>{localVcf.fileName}</strong> ({fmtBytes(localVcf.fileSizeBytes)}) · Contig:{' '}
+              <code>{localVcf.contig}</code> · Detected Build:{' '}
+              <strong style={{ color: localVcf.assembly === 'unknown' ? '#b45309' : '#1d4ed8' }}>
+                {localVcf.assembly}
+              </strong>{' '}
+              <span style={{ color: '#64748b' }}>({localVcf.assemblyReason})</span>
+            </span>
+            {localVcf.sampleNames.length > 0 && (
+              <span style={{ color: '#0369a1', fontWeight: 600 }}>
+                {localVcf.sampleNames.length.toLocaleString()} samples parsed locally
+              </span>
+            )}
+            {localVcf.truncated && (
+              <span style={{ color: '#b45309', fontWeight: 600 }}>
+                (Showing first {localVcf.totalVariantsParsed.toLocaleString()} rows — pack to .vcf.ozl for full multi-million-variant streaming)
+              </span>
+            )}
+          </div>
+          {overlayEnabled && localVcf.assembly === 'GRCh38' && (
+            <div
+              role="alert"
+              style={{
+                padding: '6px 10px',
+                borderRadius: 6,
+                background: '#fef3c7',
+                border: '1px solid #f59e0b',
+                color: '#92400e',
+                fontSize: 12,
+              }}
+            >
+              <strong>Genome-Build Mismatch Warning:</strong> Your local VCF was detected as <strong>GRCh38</strong>, while
+              the built-in ClinVar chr17 overlay is <strong>GRCh37</strong>. Coordinates will not align without liftover!
+            </div>
+          )}
+          {localVcf.indelCount > 0 && (
+            <div style={{ fontSize: 11.5, color: '#475569' }}>
+              <strong>Indel Normalization Tip:</strong> Contains {localVcf.indelCount.toLocaleString()} indels
+              {localVcf.multiallelicCount > 0 ? ` and ${localVcf.multiallelicCount.toLocaleString()} multiallelic sites` : ''}.
+              Before comparing coordinates against ClinVar/gnomAD, left-align &amp; split with{' '}
+              <code>bcftools norm -m-any -f ref.fa</code>.
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Telemetry & Active Filter Ribbon */}
       <div
         style={{
@@ -1028,13 +1277,13 @@ export function VisualStudio() {
         <div>
           <span style={{ color: '#94a3b8' }}>Region: </span>
           <strong style={{ fontFamily: 'monospace' }}>
-            {reader ? `${reader.header.contig}:${region.start.toLocaleString()}-${region.end.toLocaleString()}` : '…'}
+            {reader || localVcf ? `${activeContig}:${region.start.toLocaleString()}-${region.end.toLocaleString()}` : '…'}
           </strong>
         </div>
         {telemetry && (
           <>
             <div>
-              <span style={{ color: '#94a3b8' }}>Wire: </span>
+              <span style={{ color: '#94a3b8' }}>{localVcf ? 'Local File: ' : 'Wire: '}</span>
               <strong style={{ color: '#4ade80' }}>{fmtBytes(telemetry.bytesTransferred)}</strong>
             </div>
             <div>
@@ -1042,7 +1291,7 @@ export function VisualStudio() {
               <strong>{telemetry.httpRequests}</strong>
             </div>
             <div>
-              <span style={{ color: '#94a3b8' }}>Fetch+WASM: </span>
+              <span style={{ color: '#94a3b8' }}>{localVcf ? 'Local Parse: ' : 'Fetch+WASM: '}</span>
               <strong>{(telemetry.fetchMs + telemetry.decodeMs).toFixed(1)} ms</strong>
             </div>
           </>
@@ -1102,7 +1351,7 @@ export function VisualStudio() {
             Okabe-Ito
           </label>
 
-          {currentPreset?.clinvarOverlayUrl && (
+          {effectiveClinvarOverlayUrl && (
             <label
               style={{
                 display: 'inline-flex',
@@ -1123,8 +1372,8 @@ export function VisualStudio() {
                 onChange={(e) => {
                   const next = e.target.checked;
                   setOverlayEnabled(next);
-                  if (next && currentPreset.clinvarOverlayUrl && overlayVariants.length === 0) {
-                    void loadClinvarOverlay(currentPreset.clinvarOverlayUrl, region.start, region.end);
+                  if (next && effectiveClinvarOverlayUrl && overlayVariants.length === 0) {
+                    void loadClinvarOverlay(effectiveClinvarOverlayUrl, region.start, region.end);
                   }
                 }}
                 style={{ margin: 0 }}
@@ -1134,19 +1383,12 @@ export function VisualStudio() {
           )}
 
           {loading && <span style={{ color: '#93c5fd', fontWeight: 600 }}>Streaming Range…</span>}
-          {isZoomed && reader && (
+          {isZoomed && (reader || localVcf) && (
             <button
               onClick={() => {
                 setActiveFigureId(null);
                 setActiveCaption('');
-                void runRegionQuery(
-                  reader,
-                  defaultSpan.start,
-                  defaultSpan.end,
-                  activeHotStreams,
-                  activeId,
-                  overlayEnabled ? currentPreset?.clinvarOverlayUrl : undefined
-                );
+                handleBrushRange(defaultSpan.start, defaultSpan.end);
               }}
               style={{
                 padding: '3px 9px',
@@ -1199,8 +1441,10 @@ export function VisualStudio() {
         <div
           style={{
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 8,
             marginBottom: 8,
             fontSize: 12.5,
           }}
@@ -1208,9 +1452,64 @@ export function VisualStudio() {
           <span style={{ fontWeight: 700, color: '#0f172a' }}>
             {activeTitle} · Variant Lollipop Track{' '}
             <span style={{ fontWeight: 400, color: '#64748b' }}>
-              (Y = −log₁₀(AF), click an exon or drag to zoom via HTTP Range)
+              (Y = −log₁₀(AF), click an exon or drag to zoom)
             </span>
           </span>
+
+          {/* Live Ensembl REST Gene Track Lookup (any human gene on GRCh38/GRCh37) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleLookupEnsemblGene();
+            }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+          >
+            <input
+              type="text"
+              value={ensemblSymbol}
+              onChange={(e) => setEnsemblSymbol(e.target.value)}
+              placeholder="Ensembl gene (e.g. TP53, APOE)"
+              aria-label="Ensembl gene symbol"
+              style={{
+                width: 170,
+                padding: '3px 7px',
+                borderRadius: 6,
+                border: '1px solid #cbd5e1',
+                fontSize: 11.5,
+              }}
+            />
+            <select
+              aria-label="Ensembl assembly"
+              value={ensemblAssembly}
+              onChange={(e) => setEnsemblAssembly(e.target.value as 'GRCh38' | 'GRCh37')}
+              style={{
+                padding: '3px 5px',
+                borderRadius: 6,
+                border: '1px solid #cbd5e1',
+                background: '#f8fafc',
+                fontSize: 11,
+              }}
+            >
+              <option value="GRCh38">GRCh38</option>
+              <option value="GRCh37">GRCh37</option>
+            </select>
+            <button
+              type="submit"
+              disabled={ensemblLoading || !ensemblSymbol.trim()}
+              style={{
+                padding: '3px 8px',
+                borderRadius: 6,
+                border: '1px solid #2563eb',
+                background: '#eff6ff',
+                color: '#1d4ed8',
+                fontSize: 11.5,
+                fontWeight: 600,
+                cursor: ensemblLoading || !ensemblSymbol.trim() ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {ensemblLoading ? 'Loading…' : 'Load Gene'}
+            </button>
+          </form>
         </div>
 
         {/* Aligned Canonical Exon/Intron Structure Track */}
@@ -1324,7 +1623,7 @@ export function VisualStudio() {
       </div>
 
       {/* Selected Variant Visual Inspector */}
-      {selected && reader && (
+      {selected && (reader || localVcf) && (
         <div
           style={{
             padding: 16,
@@ -1376,7 +1675,7 @@ export function VisualStudio() {
               </span>
             </div>
 
-            {reader.header.num_samples === 0 && (
+            {reader && reader.header.num_samples === 0 && (
               <button
                 onClick={() => void loadColdInfoFor(reader, selected)}
                 disabled={detailLoading}
@@ -1429,18 +1728,51 @@ export function VisualStudio() {
           {/* Ancestry Comparison Chart (gnomAD) */}
           {selected.ancestryAf && <AncestryComparisonChart variant={selected} />}
 
-          {/* Lazy 2,504-Sample Canvas Haplotype Strip with IGV-style Genotype Sorting (1000G) */}
-          {reader.header.num_samples > 0 && (
+          {/* Lazy / Local Multi-Sample Canvas Haplotype Strip with IGV-style Genotype Sorting + Vector RLE SVG Export */}
+          {activeSampleCount > 0 && (
             <div>
               {detailLoading && !gtDetail ? (
                 <div style={{ fontSize: 12.5, color: '#475569' }}>
-                  Lazy-fetching Stream 5+7 ({reader.header.num_samples.toLocaleString()} sample genotypes)…
+                  Lazy-fetching Stream 5+7 ({activeSampleCount.toLocaleString()} sample genotypes)…
                 </div>
               ) : gtDetail && gtDetail.pos === selected.pos ? (
                 <>
-                  <div style={{ fontSize: 11.5, color: '#0369a1', marginBottom: 6 }}>
-                    Lazy Stream 5+7 fetch: <strong>{fmtBytes(gtDetail.telemetry.bytesTransferred)}</strong> (
-                    {gtDetail.telemetry.httpRequests} req, {(gtDetail.telemetry.fetchMs + gtDetail.telemetry.decodeMs).toFixed(1)} ms)
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, color: '#0369a1' }}>
+                      {reader ? (
+                        <>
+                          Lazy Stream 5+7 fetch: <strong>{fmtBytes(gtDetail.telemetry.bytesTransferred)}</strong> (
+                          {gtDetail.telemetry.httpRequests} req, {(gtDetail.telemetry.fetchMs + gtDetail.telemetry.decodeMs).toFixed(1)} ms)
+                        </>
+                      ) : (
+                        <>Local VCF genotypes ({gtDetail.gtStrings.length.toLocaleString()} samples, zero upload)</>
+                      )}
+                    </div>
+                    <button
+                      onClick={handleExportHaplotypeSvg}
+                      title="Export Illustrator-editable vector RLE SVG of this sample haplotype grid"
+                      style={{
+                        padding: '3px 9px',
+                        borderRadius: 6,
+                        border: '1px solid #7c3aed',
+                        background: '#f5f3ff',
+                        color: '#6d28d9',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Export Haplotype SVG
+                    </button>
                   </div>
                   <GenotypeHaplotypeStrip
                     contig={selected.contig}

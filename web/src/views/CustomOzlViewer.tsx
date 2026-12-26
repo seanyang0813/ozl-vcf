@@ -357,7 +357,32 @@ export function CustomOzlViewer() {
 
   useEffect(() => {
     const deep = parseOpenHashParams();
-    if (deep.hfToken) setHfToken(deep.hfToken);
+    let effectiveToken = deep.hfToken;
+    if (effectiveToken && typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem('ozl_hf_token', effectiveToken);
+      } catch {
+        // ignore storage restrictions
+      }
+      // Immediately scrub embargoed reviewer tokens from the URL bar / browser history
+      const hash = window.location.hash;
+      const qIdx = hash.indexOf('?');
+      if (qIdx !== -1) {
+        const sp = new URLSearchParams(hash.slice(qIdx + 1));
+        sp.delete('hfToken');
+        sp.delete('token');
+        const nextQuery = sp.toString();
+        const nextHash = nextQuery ? `${hash.slice(0, qIdx)}?${nextQuery}` : hash.slice(0, qIdx);
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+      }
+    } else if (typeof window !== 'undefined') {
+      try {
+        effectiveToken = window.sessionStorage.getItem('ozl_hf_token') || undefined;
+      } catch {
+        // ignore
+      }
+    }
+    if (effectiveToken) setHfToken(effectiveToken);
     if (deep.passOnly) setPassOnly(true);
     if (deep.af) setAfBucket(deep.af);
     if (deep.cat) setCategory(deep.cat);
@@ -365,7 +390,7 @@ export function CustomOzlViewer() {
     if (deep.title) setFigureTitle(deep.title);
     if (deep.caption) setFigureCaption(deep.caption);
 
-    const authHeaders: Record<string, string> = deep.hfToken ? { Authorization: `Bearer ${deep.hfToken}` } : {};
+    const authHeaders: Record<string, string> = effectiveToken ? { Authorization: `Bearer ${effectiveToken}` } : {};
 
     if (deep.gff3) {
       fetch(deep.gff3, { headers: authHeaders })
@@ -402,7 +427,7 @@ export function CustomOzlViewer() {
             setAfBucket(v0.afBucket ?? 'all');
             setCategory(v0.category ?? 'all');
             if (v0.palette) setPalette(v0.palette);
-            void openUrl(targetUrl, cfg.title ?? targetUrl, v0.start, v0.end, undefined, deep.hfToken);
+            void openUrl(targetUrl, cfg.title ?? targetUrl, v0.start, v0.end, undefined, effectiveToken);
           }
         })
         .catch(() => {});
@@ -417,7 +442,7 @@ export function CustomOzlViewer() {
         deep.start ?? matched?.defaultStart,
         deep.end ?? matched?.defaultEnd,
         matched?.defaultHotCols,
-        deep.hfToken
+        effectiveToken
       );
       return;
     }
@@ -675,6 +700,50 @@ export function CustomOzlViewer() {
         />
       )}
 
+      {hfToken && (
+        <div
+          style={{
+            padding: '7px 12px',
+            borderRadius: 6,
+            background: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            color: '#065f46',
+            fontSize: 12,
+            marginBottom: 12,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <span>
+            Private reviewer token active (moved to <code>sessionStorage</code> &amp; scrubbed from URL bar).
+          </span>
+          <button
+            onClick={() => {
+              setHfToken(undefined);
+              try {
+                window.sessionStorage.removeItem('ozl_hf_token');
+              } catch {
+                // ignore
+              }
+            }}
+            style={{
+              padding: '2px 8px',
+              borderRadius: 5,
+              border: '1px solid #6ee7b7',
+              background: '#ffffff',
+              color: '#065f46',
+              fontSize: 11.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Clear Token
+          </button>
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -688,7 +757,59 @@ export function CustomOzlViewer() {
             marginBottom: 16,
           }}
         >
-          {error}
+          <div>{error}</div>
+          {/failed to fetch|networkerror|typeerror|cors|load failed/i.test(error) && (
+            <div style={{ marginTop: 10, padding: 10, borderRadius: 6, background: '#fff7ed', border: '1px solid #fed7aa', color: '#7c2d12', fontSize: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <strong>Likely Bucket CORS Issue (S3 / R2 / GCS) — paste this 6-line CORS rule:</strong>
+                <button
+                  onClick={() => {
+                    const corsJson = JSON.stringify(
+                      [
+                        {
+                          AllowedOrigins: ['*'],
+                          AllowedMethods: ['GET', 'HEAD'],
+                          AllowedHeaders: ['Range'],
+                          ExposeHeaders: ['Content-Range', 'Content-Length', 'Accept-Ranges'],
+                        },
+                      ],
+                      null,
+                      2
+                    );
+                    void navigator.clipboard?.writeText(corsJson);
+                  }}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: 5,
+                    border: '1px solid #fdba74',
+                    background: '#ffffff',
+                    color: '#9a3412',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Copy CORS JSON
+                </button>
+              </div>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: 8,
+                  borderRadius: 5,
+                  background: '#0f172a',
+                  color: '#e2e8f0',
+                  fontSize: 11,
+                  overflowX: 'auto',
+                }}
+              >{`[{
+  "AllowedOrigins": ["*"],
+  "AllowedMethods": ["GET", "HEAD"],
+  "AllowedHeaders": ["Range"],
+  "ExposeHeaders": ["Content-Range", "Content-Length", "Accept-Ranges"]
+}]`}</pre>
+            </div>
+          )}
         </div>
       )}
 

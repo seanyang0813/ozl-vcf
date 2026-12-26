@@ -209,12 +209,15 @@ export interface GeneModel {
   assembly: 'GRCh37' | 'GRCh38';
   contig: string;
   strand: 1 | -1;
+  /** Optional coding sequence genomic boundaries [cdsStart, cdsEnd] for UTR (50%) vs CDS (100%) rendering & 55bp NMD calculation. */
+  cdsStart?: number;
+  cdsEnd?: number;
   /** Exon intervals [start, end] ordered 5' -> 3' along the transcript (last item = terminal exon). */
   exons: Array<[number, number]>;
 }
 
 /**
- * Exact canonical Ensembl exon coordinates for built-in clinical loci.
+ * Exact canonical Ensembl exon + CDS coordinates for built-in clinical loci.
  */
 export const CANONICAL_GENES: Record<'APP_GRCh38' | 'BRCA1_GRCh37', GeneModel> = {
   APP_GRCh38: {
@@ -223,6 +226,8 @@ export const CANONICAL_GENES: Record<'APP_GRCh38' | 'BRCA1_GRCh37', GeneModel> =
     assembly: 'GRCh38',
     contig: 'chr21',
     strand: -1,
+    cdsStart: 25881670,
+    cdsEnd: 26170620,
     exons: [
       [26170564, 26170770],
       [26111979, 26112146],
@@ -250,6 +255,8 @@ export const CANONICAL_GENES: Record<'APP_GRCh38' | 'BRCA1_GRCh37', GeneModel> =
     assembly: 'GRCh37',
     contig: '17',
     strand: -1,
+    cdsStart: 41197695,
+    cdsEnd: 41276113,
     exons: [
       [41277288, 41277387],
       [41276034, 41276132],

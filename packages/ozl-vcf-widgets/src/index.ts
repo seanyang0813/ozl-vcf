@@ -41,10 +41,23 @@ export {
   VariantLollipopTrack,
 } from './react.js';
 export {
+  JOURNAL_WIDTH_PX,
   OKABE_ITO_COLORS,
+  computeNmdEscapeIntervals,
+  exportGenotypeSvg,
   exportPublicationSvg,
   exportVariantsToVcf,
+  fetchEnsemblGeneModel,
   getCategoryColor,
   parseGff3GeneModels,
+  splitExonUtrCds,
 } from './paper-tools.js';
-export type { OzlFigureView, OzlViewsConfig, PaletteMode, PublicationSvgOptions } from './paper-tools.js';
+export type {
+  JournalWidthPreset,
+  OzlFigureView,
+  OzlViewsConfig,
+  PaletteMode,
+  PublicationSvgOptions,
+} from './paper-tools.js';
+export { parseLocalVcfFile } from './local-vcf.js';
+export type { DetectedAssembly, LocalVcfParseResult } from './local-vcf.js';

@@ -7,7 +7,7 @@ import {
   type ImpactCategory,
   type VisualVariant,
 } from './types.js';
-import { getCategoryColor, type PaletteMode } from './paper-tools.js';
+import { computeNmdEscapeIntervals, getCategoryColor, splitExonUtrCds, type PaletteMode } from './paper-tools.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -692,6 +692,7 @@ export function renderExonTrack(container: HTMLElement, opts: ExonTrackOptions):
   }
 
   // Top metadata caption
+  const hasCdsBounds = gene.cdsStart !== undefined && gene.cdsEnd !== undefined;
   const cap = el('text', {
     x: padL,
     y: 11,
@@ -699,8 +700,35 @@ export function renderExonTrack(container: HTMLElement, opts: ExonTrackOptions):
     'font-size': 10,
     'font-family': 'ui-monospace, monospace',
   });
-  cap.textContent = `${gene.transcript} (${gene.assembly}, ${gene.exons.length} exons, ${gene.strand === -1 ? '← minus strand' : 'plus strand →'}) · Click any exon to zoom (amber = last exon / NMD-escape)`;
+  cap.textContent = `${gene.transcript} (${gene.assembly}, ${gene.exons.length} exons, ${gene.strand === -1 ? '← minus strand' : 'plus strand →'})${
+    hasCdsBounds ? ' · Tall=CDS, Half=UTR' : ''
+  } · Amber band = 55 bp + final-exon NMD-escape zone · Click exon to zoom`;
   svg.appendChild(cap);
+
+  // Accurate 55 bp upstream of final exon-exon junction + terminal coding exon NMD-escape band
+  const nmdIntervals = computeNmdEscapeIntervals(gene);
+  for (const [ns, ne] of nmdIntervals) {
+    if (ne < regionStart || ns > regionEnd) continue;
+    const nx1 = padL + ((Math.max(regionStart, ns) - regionStart) / span) * plotW;
+    const nx2 = padL + ((Math.min(regionEnd, ne) - regionStart) / span) * plotW;
+    const nw = Math.max(5, nx2 - nx1);
+    const nmdBand = el('rect', {
+      x: nx1 - (nw > nx2 - nx1 ? (nw - (nx2 - nx1)) / 2 : 0),
+      y: midY - 11,
+      width: nw,
+      height: 22,
+      rx: 3,
+      fill: '#f59e0b',
+      'fill-opacity': 0.22,
+      stroke: '#d97706',
+      'stroke-width': 0.9,
+      'stroke-dasharray': '2,2',
+    });
+    const titleNode = el('title');
+    titleNode.textContent = `NMD-escape zone (55 bp upstream of final exon-exon junction + final coding exon): ${ns.toLocaleString()}–${ne.toLocaleString()}`;
+    nmdBand.appendChild(titleNode);
+    svg.appendChild(nmdBand);
+  }
 
   const tooltip = document.createElement('div');
   tooltip.style.cssText =
@@ -714,38 +742,65 @@ export function renderExonTrack(container: HTMLElement, opts: ExonTrackOptions):
     if (ee < regionStart || es > regionEnd) continue;
     const exonNum = i + 1;
     const isLastExon = i === totalExons - 1;
-    const xStart = padL + ((Math.max(regionStart, es) - regionStart) / span) * plotW;
-    const xEnd = padL + ((Math.min(regionEnd, ee) - regionStart) / span) * plotW;
-    const w = Math.max(4, xEnd - xStart);
+    const overlapsNmd = nmdIntervals.some(([ns, ne]) => ee >= ns && es <= ne);
+    const segs = splitExonUtrCds(es, ee, gene.cdsStart, gene.cdsEnd);
+    const hasCds = segs.some((s) => s.isCds);
+    const hasUtr = segs.some((s) => !s.isCds);
+    const segSummary = hasCds && hasUtr ? 'CDS+UTR' : hasCds ? 'CDS' : 'UTR';
 
-    const rect = el('rect', {
-      x: xStart - (w > xEnd - xStart ? (w - (xEnd - xStart)) / 2 : 0),
-      y: midY - 7,
-      width: w,
-      height: 14,
-      rx: 2,
-      fill: isLastExon ? '#d97706' : '#2563eb',
-      stroke: isLastExon ? '#92400e' : '#1e40af',
-      'stroke-width': 0.8,
-      style: 'cursor:pointer;',
-    });
+    const grp = el('g', { style: 'cursor:pointer;' });
+    for (const seg of segs) {
+      if (seg.end < regionStart || seg.start > regionEnd) continue;
+      const sx1 = padL + ((Math.max(regionStart, seg.start) - regionStart) / span) * plotW;
+      const sx2 = padL + ((Math.min(regionEnd, seg.end) - regionStart) / span) * plotW;
+      const sw = Math.max(seg.isCds ? 4 : 3, sx2 - sx1);
+      const h = seg.isCds ? 14 : 7;
+      const fill = isLastExon
+        ? seg.isCds
+          ? '#d97706'
+          : '#fcd34d'
+        : seg.isCds
+        ? '#2563eb'
+        : '#93c5fd';
+      const stroke = isLastExon
+        ? '#92400e'
+        : seg.isCds
+        ? '#1e40af'
+        : '#3b82f6';
+      grp.appendChild(
+        el('rect', {
+          x: sx1 - (sw > sx2 - sx1 ? (sw - (sx2 - sx1)) / 2 : 0),
+          y: midY - h / 2,
+          width: sw,
+          height: h,
+          rx: seg.isCds ? 2 : 1,
+          fill,
+          stroke,
+          'stroke-width': 0.8,
+        })
+      );
+    }
 
-    rect.addEventListener('mouseenter', (ev) => {
+    grp.addEventListener('mouseenter', (ev) => {
       const r = container.getBoundingClientRect();
-      tooltip.textContent = `Exon ${exonNum}/${totalExons}: ${es.toLocaleString()}–${ee.toLocaleString()} (${(ee - es + 1).toLocaleString()} bp)${
-        isLastExon ? ' · Last exon (potential NMD escape)' : ''
+      tooltip.textContent = `Exon ${exonNum}/${totalExons} (${segSummary}): ${es.toLocaleString()}–${ee.toLocaleString()} (${(ee - es + 1).toLocaleString()} bp)${
+        isLastExon
+          ? ' · Last exon (NMD escape)'
+          : overlapsNmd
+          ? ' · Contains 55 bp NMD-escape boundary'
+          : ''
       }`;
       tooltip.style.display = 'block';
-      tooltip.style.left = `${Math.min(Math.max(8, (ev as MouseEvent).clientX - r.left + 10), r.width - 280)}px`;
+      tooltip.style.left = `${Math.min(Math.max(8, (ev as MouseEvent).clientX - r.left + 10), r.width - 300)}px`;
       tooltip.style.top = '2px';
     });
-    rect.addEventListener('mouseleave', () => {
+    grp.addEventListener('mouseleave', () => {
       tooltip.style.display = 'none';
     });
-    rect.addEventListener('click', () => {
+    grp.addEventListener('click', () => {
       onSelectExon?.(es, ee, exonNum);
     });
-    svg.appendChild(rect);
+    svg.appendChild(grp);
   }
 
   container.appendChild(svg);
