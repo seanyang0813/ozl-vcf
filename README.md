@@ -1,21 +1,23 @@
 # ozl-vcf (v0.3 + `@ozl/vcf-widgets`)
 
-**MIT Licensed · Zero-Backend Seekable OpenZL VCF Format (`.vcf.ozl`) · WASM Range Reader (`@ozl/vcf`) · Interactive Visual Widget Library (`@ozl/vcf-widgets`)**
+**MIT Licensed · Zero-Backend Seekable OpenZL VCF Format (`.vcf.ozl`) · Interactive Paper Figure Viewer & Widget Library**
 
-Publish multi-gigabyte cohort or reference VCFs (gnomAD, ClinVar, 1000 Genomes) as a **single static file** on Cloudflare R2, Hugging Face Datasets, Zenodo, S3, or local disk—no Postgres, no Elasticsearch, no Hail cluster, zero vendor lock-in.
+Turn any VCF (non-human pan-genomes, crops/plants, pathogens, model organisms, ancient DNA, or human summary/method callsets like gnomAD & ClinVar) into a **single static `.vcf.ozl` file** hosted on **Hugging Face Datasets (with a free DataCite DOI)**, **Cloudflare R2**, **S3**, or **local disk** — with Illustrator-ready **Publication SVG export** (Okabe-Ito colorblind-safe), bring-your-own **`.gff3` gene tracks**, filtered **`.vcf` / CSV export**, and **pinned commit-SHA paper links**.
 
-- **Live Public Demo (Cloud Run):** https://ozl-vcf-demo-1062625120557.us-west1.run.app
-  - **`#/`** — Side-by-side live comparison against `gnomad.broadinstitute.org`
-  - **`#/studio`** — **Visual Studio** powered by `@ozl/vcf-widgets` (interactive lollipop + drag-to-zoom brush, clickable AF spectrum & VEP/ClinVar cross-filters, gnomAD ancestry bars, and 2,504-sample HTML5 Canvas haplotype grid)
-  - **`#/open?url=...&start=...&end=...`** — Zero-backend shareable URL viewer (Hugging Face Datasets, Zenodo, Cloudflare R2, or offline local drag-and-drop via `Blob.slice()`)
-  - **`#/cost`** — **Interactive Monthly Hosting Cost Calculator** (Cloudflare R2 vs S3+CloudFront vs `bgzip+tabix` vs managed DBs)
+- **Permanent Static Viewer (GitHub Pages, \$0):** https://seanyang0813.github.io/ozl-vcf/ (live Cloud Run demo with full mounted datasets: https://ozl-vcf-demo-1062625120557.us-west1.run.app)
+  - **`#/studio`** — **Visual Studio** (`@ozl/vcf-widgets`): aligned `.gff3`/Ensembl exon tracks, **Download Publication SVG**, **Okabe-Ito** colorblind palette, curated `ozl-views.json` figure tabs, filtered `.vcf` & CSV export, **Share for Paper** (auto-pins HF commit SHA), gnomAD ancestry bars, and IGV-sorted 2,504-sample Canvas haplotypes
+  - **`#/open?url=...&views=...&gff3=...`** — Zero-backend shareable paper viewer (supports private pre-publication reviewer links via `#...&hfToken=hf_...` and offline local drag-and-drop via `Blob.slice()`)
+  - **`#/`** — Live side-by-side comparison against `gnomad.broadinstitute.org`
+  - **`#/cost`** — **Interactive Monthly Hosting Cost Calculator** (Cloudflare R2 vs S3+CloudFront vs `bgzip+tabix` vs Elasticsearch/Hail)
 - **1-Command Prebuilt CLI Install (Linux x86_64 / macOS arm64):**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh
   ```
+- **1-Command Publish to Hugging Face (Packs `.vcf.ozl` + `ozl-views.json` + Dataset Card + Pinned SHA):** [`scripts/ozl-vcf-publish.mjs`](./scripts/ozl-vcf-publish.mjs)
+- **Transferable Hugging Face Static Space Template (Zero External Domain Dependency):** [`templates/hf-static-space/`](./templates/hf-static-space/)
 - **Open Binary Specification (`OZLVCF01`–`03`, MIT):** [docs/SPEC.md](./docs/SPEC.md)
-- **Self-Hosting Guide (Hugging Face, R2, S3, Offline Clinical, Weekly ClinVar Basemap):** [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md)
-- **Zero-Build Web Components Embed Example:** [examples/embed-widgets/index.html](./examples/embed-widgets/index.html) (`<ozl-lollipop>`, `<ozl-af-spectrum>`, `<ozl-consequence-bar>`, `<ozl-ancestry-bars>`, `<ozl-genotype-strip>`)
+- **Paper Publishing & Self-Hosting Guide (HF DataCite DOI, R2, Offline Clinical):** [docs/SELF_HOSTING.md](./docs/SELF_HOSTING.md)
+- **Zero-Build Web Components Embed Example:** [examples/embed-widgets/index.html](./examples/embed-widgets/index.html)
 - **v0.3 4-Way Format Benchmark (`bgzip+tabix` vs `BCF+CSI` vs `VCF Zarr` vs `ozl-vcf`):** [benchmark/REPORT_V03.md](./benchmark/REPORT_V03.md) ([benchmark/v03_results.json](./benchmark/v03_results.json))
 - **v0.2 5-Chromosome & Network-Latency Report:** [benchmark/REPORT.md](./benchmark/REPORT.md) ([benchmark/results.json](./benchmark/results.json))
 - **Next-Gen Engineering Roadmap (`OZLVCF04`, PBWT, Wasm32, 3D Mol*, `ozl-h5ad` / `ozl-eval`):** [docs/NEXT_GEN_IDEAS.md](./docs/NEXT_GEN_IDEAS.md)

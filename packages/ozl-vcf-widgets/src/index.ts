@@ -40,3 +40,11 @@ export {
   VariantDensityBrush,
   VariantLollipopTrack,
 } from './react.js';
+export {
+  OKABE_ITO_COLORS,
+  exportPublicationSvg,
+  exportVariantsToVcf,
+  getCategoryColor,
+  parseGff3GeneModels,
+} from './paper-tools.js';
+export type { OzlFigureView, OzlViewsConfig, PaletteMode, PublicationSvgOptions } from './paper-tools.js';

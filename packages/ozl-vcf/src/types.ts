@@ -121,4 +121,6 @@ export interface OzlVcfOpenOptions {
   wasmUrl?: string;
   cacheMode?: RequestCache;
   maxCachedChunks?: number;
+  /** Optional scoped read-only Bearer token (e.g. private Hugging Face reviewer link via #hfToken=...). */
+  bearerToken?: string;
 }

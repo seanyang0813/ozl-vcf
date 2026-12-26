@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interactive Genomic Figure — ozl-vcf Static Space</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        background: #0f172a;
+        color: #f8fafc;
+        font-size: 13px;
+      }
+      .bar a {
+        color: #93c5fd;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      iframe {
+        width: 100%;
+        height: calc(100% - 42px);
+        border: none;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <div>
+        <strong id="space-title">Interactive Supplementary Figure</strong>
+        <span style="color: #94a3b8; margin-left: 8px">Zero-backend static viewer powered by ozl-vcf (MIT)</span>
+      </div>
+      <div>
+        <a id="open-full" href="#" target="_blank" rel="noopener">Open Full Screen ↗</a>
+      </div>
+    </div>
+    <iframe id="viewer" title="Interactive ozl-vcf Figure"></iframe>
+
+    <script>
+      // ── Configure these constants for your lab's manuscript (pin exact 40-char HF commit SHA!) ──
+      const CONFIG = {
+        title: 'Interactive Genomic Figure (Replace with Your Paper Title)',
+        viewerBase: 'https://seanyang0813.github.io/ozl-vcf/',
+        // Pin /resolve/<40-char-commit-sha>/... so future repo edits never mutate a published figure:
+        datasetUrl: 'https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<40-char-commit-sha>/cohort.vcf.ozl',
+        viewsUrl: '', // Optional: https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<sha>/ozl-views.json
+        gff3Url: '',  // Optional: https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/<sha>/genes.gff3
+        start: 1,
+        end: 250000,
+        palette: 'okabe-ito',
+      };
+
+      const sp = new URLSearchParams();
+      sp.set('url', CONFIG.datasetUrl);
+      if (CONFIG.viewsUrl) sp.set('views', CONFIG.viewsUrl);
+      if (CONFIG.gff3Url) sp.set('gff3', CONFIG.gff3Url);
+      if (CONFIG.start) sp.set('start', String(CONFIG.start));
+      if (CONFIG.end) sp.set('end', String(CONFIG.end));
+      if (CONFIG.palette) sp.set('palette', CONFIG.palette);
+      if (CONFIG.title) sp.set('title', CONFIG.title);
+
+      // Forward optional private reviewer token from hash (#hfToken=hf_...) without logging to any server
+      const incoming = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const tok = incoming.get('hfToken') || incoming.get('token');
+      if (tok) sp.set('hfToken', tok);
+
+      const finalUrl = `${CONFIG.viewerBase}#/open?${sp.toString()}`;
+      document.getElementById('space-title').textContent = CONFIG.title;
+      document.getElementById('open-full').href = finalUrl;
+      document.getElementById('viewer').src = finalUrl;
+    </script>
+  </body>
+</html>

@@ -12,14 +12,21 @@ import {
   ParsedInfoPanel,
   VariantDensityBrush,
   VariantLollipopTrack,
+  exportPublicationSvg,
   exportVariantsToCsv,
+  exportVariantsToVcf,
   extractVisualVariants,
   filterVisualVariants,
+  getCategoryColor,
+  parseGff3GeneModels,
   type AfBucketId,
   type GeneModel,
   type ImpactCategory,
+  type OzlFigureView,
+  type PaletteMode,
   type VisualVariant,
 } from '@ozl/vcf-widgets';
+import { ShareForPaperDrawer } from '../components/ShareForPaperDrawer';
 
 interface StudioPreset {
   id: 'gnomad' | 'clinvar' | '1kgp3';
@@ -32,6 +39,7 @@ interface StudioPreset {
   hotStreams: string[];
   geneModel?: GeneModel;
   clinvarOverlayUrl?: string;
+  figureViews?: OzlFigureView[];
 }
 
 function getDataBase(): string {
@@ -138,6 +146,38 @@ export function VisualStudio() {
         defaultEnd: 26172000,
         hotStreams: ['vep_summary', 'AC', 'AN', 'nhomalt', 'grpmax', 'AF_afr', 'AF_amr', 'AF_eas', 'AF_nfe', 'AF_sas'],
         geneModel: CANONICAL_GENES.APP_GRCh38,
+        figureViews: [
+          {
+            id: 'app-full',
+            label: 'Fig. 1A — APP Full Locus (PASS)',
+            caption: 'gnomAD v4.1 exomes across all 18 canonical APP exons (ENST00000346798, GRCh38, PASS only).',
+            start: 25880000,
+            end: 26172000,
+            passOnly: true,
+            category: 'all',
+            afBucket: 'all',
+          },
+          {
+            id: 'app-plof',
+            label: 'Fig. 1B — pLoF & Missense Only',
+            caption: 'Filtered to PASS Missense variants across APP exons for rapid clinical/method triage.',
+            start: 25880000,
+            end: 26172000,
+            passOnly: true,
+            category: 'missense',
+            afBucket: 'all',
+          },
+          {
+            id: 'app-last-exon',
+            label: 'Fig. 1C — Exon 18 (Last Exon / NMD)',
+            caption: 'Zoomed to terminal Exon 18 (25,880,550–25,881,771) where truncating calls may escape NMD.',
+            start: 25879500,
+            end: 25883000,
+            passOnly: true,
+            category: 'all',
+            afBucket: 'all',
+          },
+        ],
       },
       {
         id: 'clinvar',
@@ -149,6 +189,24 @@ export function VisualStudio() {
         defaultEnd: 41277500,
         hotStreams: ['CLNSIG', 'GENEINFO', 'CLNDN', 'CLNREVSTAT'],
         geneModel: CANONICAL_GENES.BRCA1_GRCh37,
+        figureViews: [
+          {
+            id: 'brca1-full',
+            label: 'Fig. 2A — BRCA1 Full Locus',
+            caption: 'ClinVar GRCh37 clinical variants across all 23 canonical BRCA1 exons (ENST00000357654).',
+            start: 41196312,
+            end: 41277500,
+            category: 'all',
+          },
+          {
+            id: 'brca1-exon11',
+            label: 'Fig. 2B — Exon 11 Pathogenic Cluster',
+            caption: 'ClinVar Pathogenic variants concentrated in giant BRCA1 Exon 11 (41,243,452–41,246,877).',
+            start: 41242500,
+            end: 41247800,
+            category: 'pathogenic',
+          },
+        ],
       },
       {
         id: '1kgp3',
@@ -161,6 +219,22 @@ export function VisualStudio() {
         hotStreams: [],
         geneModel: CANONICAL_GENES.BRCA1_GRCh37,
         clinvarOverlayUrl: `${dataBase}/data/corpus/clinvar_chr17.vcf.ozl`,
+        figureViews: [
+          {
+            id: '1kg-brca1-full',
+            label: 'Fig. 3A — 2,504s + ClinVar Overlay',
+            caption: '1000 Genomes Phase 3 chr17 BRCA1 genotypes aligned beneath 4,133 ClinVar Pathogenic hits.',
+            start: 41196312,
+            end: 41277500,
+          },
+          {
+            id: '1kg-brca1-exon11',
+            label: 'Fig. 3B — Exon 11 Zoom',
+            caption: 'Exon 11 zoom comparing population allele frequencies against clinical pathogenicity.',
+            start: 41242500,
+            end: 41247800,
+          },
+        ],
       },
     ],
     [dataBase]
@@ -185,12 +259,16 @@ export function VisualStudio() {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filters: AF bucket, VEP/ClinVar category, PASS-only, free text/HGVS
+  // Filters & paper-viewer state
   const [afBucket, setAfBucket] = useState<AfBucketId>('all');
   const [category, setCategory] = useState<ImpactCategory | 'all'>('all');
   const [passOnly, setPassOnly] = useState<boolean>(false);
+  const [palette, setPalette] = useState<PaletteMode>('standard');
   const [textFilter, setTextFilter] = useState<string>('');
   const [selected, setSelected] = useState<VisualVariant | null>(null);
+  const [activeFigureId, setActiveFigureId] = useState<string | null>(null);
+  const [activeCaption, setActiveCaption] = useState<string>('');
+  const [gff3Notice, setGff3Notice] = useState<string | null>(null);
 
   // Optional dual-track ClinVar overlay (for 1000G BRCA1 on matching GRCh37 coordinates)
   const [overlayEnabled, setOverlayEnabled] = useState<boolean>(false);
@@ -214,9 +292,11 @@ export function VisualStudio() {
   } | null>(null);
 
   const [showEmbed, setShowEmbed] = useState<boolean>(false);
+  const [showSharePaper, setShowSharePaper] = useState<boolean>(false);
   const [embedTab, setEmbedTab] = useState<'html' | 'react'>('html');
   const [copiedEmbed, setCopiedEmbed] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const gff3InputRef = useRef<HTMLInputElement | null>(null);
   const reqSeqRef = useRef<number>(0);
 
   const loadGenotypesFor = useCallback(async (rdr: OzlVcfReader, v: VisualVariant) => {
@@ -436,16 +516,94 @@ export function VisualStudio() {
     [reader, loadGenotypesFor]
   );
 
-  function handleExportCsv() {
-    if (filteredVariants.length === 0) return;
-    const csv = exportVariantsToCsv(filteredVariants);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  function triggerDownload(content: string, mime: string, filename: string) {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ozl-vcf_${activeId}_${region.start}-${region.end}_${filteredVariants.length}vars.csv`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function handleExportCsv() {
+    if (filteredVariants.length === 0) return;
+    triggerDownload(
+      exportVariantsToCsv(filteredVariants),
+      'text/csv;charset=utf-8;',
+      `ozl-vcf_${activeId}_${region.start}-${region.end}_${filteredVariants.length}vars.csv`
+    );
+  }
+
+  function handleExportVcf() {
+    if (filteredVariants.length === 0) return;
+    triggerDownload(
+      exportVariantsToVcf(filteredVariants, {
+        sourceUrl: reader?.url,
+        assembly: activeGene?.assembly,
+        contig: reader?.header.contig,
+      }),
+      'text/plain;charset=utf-8;',
+      `ozl-vcf_${activeId}_${region.start}-${region.end}_${filteredVariants.length}vars.vcf`
+    );
+  }
+
+  function handleExportSvg() {
+    if (!reader || filteredVariants.length === 0) return;
+    const svgText = exportPublicationSvg({
+      title: activeTitle,
+      subtitle:
+        activeCaption ||
+        `${reader.header.contig}:${region.start.toLocaleString()}–${region.end.toLocaleString()} · ${filteredVariants.length.toLocaleString()} variants${
+          passOnly ? ' (PASS only)' : ''
+        }`,
+      contig: reader.header.contig,
+      regionStart: region.start,
+      regionEnd: region.end,
+      variants: filteredVariants,
+      gene: activeGene,
+      selectedVariant: selected,
+      palette,
+      provenance: `Generated by ozl-vcf (OZLVCF0${reader.version}) · Palette: ${palette} · Editable vector SVG`,
+    });
+    triggerDownload(
+      svgText,
+      'image/svg+xml;charset=utf-8;',
+      `ozl-vcf_figure_${activeId}_${region.start}-${region.end}.svg`
+    );
+  }
+
+  async function handleLoadGff3File(file: File) {
+    try {
+      const txt = await file.text();
+      const models = parseGff3GeneModels(txt, { contig: reader?.header.contig });
+      if (models.length === 0) {
+        const allModels = parseGff3GeneModels(txt);
+        if (allModels.length > 0) {
+          setActiveGene(allModels[0]);
+          setGff3Notice(`Loaded ${allModels[0].symbol} (${allModels[0].exons.length} exons) from ${file.name}`);
+          return;
+        }
+        setError(`No exon/CDS features found in ${file.name}.`);
+        return;
+      }
+      setActiveGene(models[0]);
+      setGff3Notice(`Loaded ${models[0].symbol} (${models[0].exons.length} exons) from ${file.name}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  function applyFigureView(fv: OzlFigureView) {
+    setActiveFigureId(fv.id);
+    setActiveCaption(fv.caption ?? '');
+    setPassOnly(Boolean(fv.passOnly));
+    setAfBucket(fv.afBucket ?? 'all');
+    setCategory(fv.category ?? 'all');
+    if (fv.palette) setPalette(fv.palette);
+    if (reader && (fv.start !== region.start || fv.end !== region.end)) {
+      handleBrushRange(fv.start, fv.end);
+    }
   }
 
   const isZoomed = region.start !== defaultSpan.start || region.end !== defaultSpan.end;
@@ -483,12 +641,12 @@ export function VisualStudio() {
             </span>
           </div>
           <p style={{ margin: 0, color: '#475569', fontSize: 13.5 }}>
-            Interactive SVG &amp; Canvas widgets streaming directly from static <code>.vcf.ozl</code> HTTP Range reads.
-            Click exons to zoom, cross-filter by AF/VEP/PASS, export CSV, and inspect ancestry or IGV-sorted 2,504-sample haplotypes.
+            Zero-backend interactive figures for papers &amp; cohorts. Click exons or drag to zoom, export Illustrator-ready
+            vector SVGs &amp; filtered <code>.vcf</code>/CSV, drop any species&apos; <code>.gff3</code> gene track, and pin permanent Hugging Face links.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap' }}>
           <input
             ref={fileInputRef}
             type="file"
@@ -499,51 +657,126 @@ export function VisualStudio() {
               if (f) void openLocalFile(f);
             }}
           />
+          <input
+            ref={gff3InputRef}
+            type="file"
+            accept=".gff,.gff3,.gtf"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleLoadGff3File(f);
+            }}
+          />
           <button
             onClick={() => fileInputRef.current?.click()}
             style={{
-              padding: '7px 12px',
+              padding: '6px 10px',
               borderRadius: 7,
               border: '1px solid #cbd5e1',
               background: '#ffffff',
               color: '#0f172a',
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            Drop / Open Local .vcf.ozl
+            Open .vcf.ozl
+          </button>
+          <button
+            onClick={() => gff3InputRef.current?.click()}
+            title="Load any species' GFF3 gene track (human, rice, mouse, yeast, pathogen)"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 7,
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#0f172a',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Load .gff3 Track
+          </button>
+          <button
+            onClick={handleExportSvg}
+            disabled={filteredVariants.length === 0}
+            title="Download editable publication-grade vector SVG (sans-serif text, Okabe-Ito palette support)"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 7,
+              border: '1px solid #7c3aed',
+              background: '#f5f3ff',
+              color: '#6d28d9',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: filteredVariants.length === 0 ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Download Publication SVG
           </button>
           <button
             onClick={handleExportCsv}
             disabled={filteredVariants.length === 0}
             style={{
-              padding: '7px 12px',
+              padding: '6px 10px',
               borderRadius: 7,
               border: '1px solid #16a34a',
               background: '#f0fdf4',
               color: '#15803d',
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: 600,
               cursor: filteredVariants.length === 0 ? 'not-allowed' : 'pointer',
             }}
           >
-            Export CSV ({filteredVariants.length.toLocaleString()})
+            CSV ({filteredVariants.length.toLocaleString()})
+          </button>
+          <button
+            onClick={handleExportVcf}
+            disabled={filteredVariants.length === 0}
+            title="Download valid filtered VCF 4.3 slice for bcftools / VEP"
+            style={{
+              padding: '6px 10px',
+              borderRadius: 7,
+              border: '1px solid #0284c7',
+              background: '#f0f9ff',
+              color: '#0369a1',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: filteredVariants.length === 0 ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Export .vcf
+          </button>
+          <button
+            onClick={() => setShowSharePaper((x) => !x)}
+            style={{
+              padding: '6px 11px',
+              borderRadius: 7,
+              border: 'none',
+              background: showSharePaper ? '#1e40af' : '#2563eb',
+              color: '#ffffff',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Share for Paper
           </button>
           <button
             onClick={() => setShowEmbed((x) => !x)}
             style={{
-              padding: '7px 12px',
+              padding: '6px 10px',
               borderRadius: 7,
-              border: '1px solid #2563eb',
-              background: showEmbed ? '#2563eb' : '#eff6ff',
-              color: showEmbed ? '#ffffff' : '#1d4ed8',
-              fontSize: 12.5,
+              border: '1px solid #cbd5e1',
+              background: showEmbed ? '#0f172a' : '#f8fafc',
+              color: showEmbed ? '#ffffff' : '#334155',
+              fontSize: 12,
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            {showEmbed ? 'Hide Embed Code' : '</> Embed Widgets'}
+            {'</>'} Embed
           </button>
         </div>
       </div>
@@ -691,6 +924,92 @@ export function VisualStudio() {
         </div>
       )}
 
+      {showSharePaper && reader && (
+        <ShareForPaperDrawer
+          sourceUrl={reader.url}
+          contig={reader.header.contig}
+          start={region.start}
+          end={region.end}
+          containerVersion={reader.version}
+          numSamples={reader.header.num_samples}
+          fileSizeBytes={reader.fileSize}
+          passOnly={passOnly}
+          afBucket={afBucket}
+          category={category}
+          palette={palette}
+          figureTitle={activeTitle}
+          figureCaption={activeCaption}
+          highlightPos={selected?.pos}
+          onClose={() => setShowSharePaper(false)}
+        />
+      )}
+
+      {gff3Notice && (
+        <div
+          style={{
+            padding: '7px 12px',
+            borderRadius: 7,
+            background: '#eff6ff',
+            border: '1px solid #bfdbfe',
+            color: '#1e40af',
+            fontSize: 12.5,
+            marginBottom: 12,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>{gff3Notice}</span>
+          <button
+            onClick={() => setGff3Notice(null)}
+            style={{ border: 'none', background: 'transparent', color: '#1e40af', cursor: 'pointer', fontWeight: 700 }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Curated Interactive Figure Presets (ozl-views.json style) */}
+      {currentPreset?.figureViews && currentPreset.figureViews.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>Interactive Figure Views:</span>
+          {currentPreset.figureViews.map((fv) => {
+            const active = activeFigureId === fv.id;
+            return (
+              <button
+                key={fv.id}
+                onClick={() => applyFigureView(fv)}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 99,
+                  border: active ? '1.5px solid #2563eb' : '1px solid #cbd5e1',
+                  background: active ? '#eff6ff' : '#ffffff',
+                  color: active ? '#1d4ed8' : '#334155',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {fv.label}
+              </button>
+            );
+          })}
+          {activeCaption && (
+            <span style={{ fontSize: 12, color: '#475569', flex: '1 0 100%', marginTop: 2 }}>
+              {activeCaption}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Telemetry & Active Filter Ribbon */}
       <div
         style={{
@@ -759,6 +1078,30 @@ export function VisualStudio() {
             PASS only
           </label>
 
+          <label
+            title="Switch to colorblind-safe Okabe-Ito publication palette"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '2px 8px',
+              borderRadius: 6,
+              background: palette === 'okabe-ito' ? '#5b21b6' : '#1e293b',
+              border: palette === 'okabe-ito' ? '1px solid #c4b5fd' : '1px solid #475569',
+              fontSize: 11.5,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={palette === 'okabe-ito'}
+              onChange={(e) => setPalette(e.target.checked ? 'okabe-ito' : 'standard')}
+              style={{ margin: 0 }}
+            />
+            Okabe-Ito
+          </label>
+
           {currentPreset?.clinvarOverlayUrl && (
             <label
               style={{
@@ -793,7 +1136,9 @@ export function VisualStudio() {
           {loading && <span style={{ color: '#93c5fd', fontWeight: 600 }}>Streaming Range…</span>}
           {isZoomed && reader && (
             <button
-              onClick={() =>
+              onClick={() => {
+                setActiveFigureId(null);
+                setActiveCaption('');
                 void runRegionQuery(
                   reader,
                   defaultSpan.start,
@@ -801,8 +1146,8 @@ export function VisualStudio() {
                   activeHotStreams,
                   activeId,
                   overlayEnabled ? currentPreset?.clinvarOverlayUrl : undefined
-                )
-              }
+                );
+              }}
               style={{
                 padding: '3px 9px',
                 borderRadius: 6,
@@ -892,7 +1237,7 @@ export function VisualStudio() {
             />
             {overlayTelemetry && (
               <div style={{ fontSize: 10.5, color: '#991b1b', textAlign: 'right', marginTop: 2 }}>
-                2nd static `.vcf.ozl` overlay: {fmtBytes(overlayTelemetry.bytesTransferred)} ({overlayTelemetry.httpRequests} reqs)
+                2nd static .vcf.ozl overlay: {fmtBytes(overlayTelemetry.bytesTransferred)} ({overlayTelemetry.httpRequests} reqs)
               </div>
             )}
           </div>
@@ -936,6 +1281,7 @@ export function VisualStudio() {
           regionEnd={region.end}
           selectedPos={selected?.pos ?? null}
           height={205}
+          palette={palette}
           onSelectVariant={handleSelectVariant}
           onBrushRange={handleBrushRange}
         />
@@ -971,6 +1317,7 @@ export function VisualStudio() {
           <ConsequenceBreakdownBar
             variants={filterVisualVariants(allVariants, { afBucket, passOnly })}
             activeCategory={category}
+            palette={palette}
             onSelectCategory={setCategory}
           />
         </div>
@@ -1199,7 +1546,7 @@ export function VisualStudio() {
                               width: 8,
                               height: 8,
                               borderRadius: '50%',
-                              background: v.color,
+                              background: getCategoryColor(v.category, palette),
                               display: 'inline-block',
                             }}
                           />

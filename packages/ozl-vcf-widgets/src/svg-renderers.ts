@@ -7,6 +7,7 @@ import {
   type ImpactCategory,
   type VisualVariant,
 } from './types.js';
+import { getCategoryColor, type PaletteMode } from './paper-tools.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -41,12 +42,13 @@ export interface LollipopOptions {
   regionEnd: number;
   selectedPos?: number | null;
   height?: number;
+  palette?: PaletteMode;
   onSelectVariant?: (v: VisualVariant) => void;
   onBrushRange?: (start: number, end: number) => void;
 }
 
 export function renderVariantLollipop(container: HTMLElement, opts: LollipopOptions): void {
-  const { variants, regionStart, regionEnd, selectedPos, height = 220, onSelectVariant, onBrushRange } = opts;
+  const { variants, regionStart, regionEnd, selectedPos, height = 220, palette = 'standard', onSelectVariant, onBrushRange } = opts;
   container.innerHTML = '';
   container.style.position = 'relative';
 
@@ -174,6 +176,7 @@ export function renderVariantLollipop(container: HTMLElement, opts: LollipopOpti
     const isHigh = v.category === 'pathogenic' || v.category === 'likely_pathogenic' || v.category === 'plof';
     const isSel = selectedPos !== undefined && selectedPos !== null && v.pos === selectedPos;
 
+    const col = getCategoryColor(v.category, palette);
     if (isHigh || isSel) {
       gDots.appendChild(
         el('line', {
@@ -181,7 +184,7 @@ export function renderVariantLollipop(container: HTMLElement, opts: LollipopOpti
           x2: x,
           y1: padT + plotH,
           y2: y,
-          stroke: isSel ? '#0f172a' : v.color,
+          stroke: isSel ? '#0f172a' : col,
           'stroke-opacity': isSel ? 0.9 : 0.35,
           'stroke-width': isSel ? 1.8 : 1,
         })
@@ -193,7 +196,7 @@ export function renderVariantLollipop(container: HTMLElement, opts: LollipopOpti
       cx: x,
       cy: y,
       r,
-      fill: v.color,
+      fill: col,
       'fill-opacity': isSel ? 1 : isHigh ? 0.92 : 0.65,
       stroke: isSel ? '#0f172a' : '#ffffff',
       'stroke-width': isSel ? 2 : 0.6,
@@ -402,11 +405,12 @@ export function renderAfSpectrum(container: HTMLElement, opts: AfSpectrumOptions
 export interface ConsequenceBarOptions {
   variants: VisualVariant[];
   activeCategory: ImpactCategory | 'all';
+  palette?: PaletteMode;
   onSelectCategory?: (cat: ImpactCategory | 'all') => void;
 }
 
 export function renderConsequenceBar(container: HTMLElement, opts: ConsequenceBarOptions): void {
-  const { variants, activeCategory, onSelectCategory } = opts;
+  const { variants, activeCategory, palette = 'standard', onSelectCategory } = opts;
   container.innerHTML = '';
 
   const counts = new Map<ImpactCategory, number>();
@@ -415,7 +419,7 @@ export function renderConsequenceBar(container: HTMLElement, opts: ConsequenceBa
   }
   const items = Array.from(counts.entries())
     .sort((a, b) => CATEGORY_META[a[0]].order - CATEGORY_META[b[0]].order)
-    .map(([cat, count]) => ({ cat, count, ...CATEGORY_META[cat] }));
+    .map(([cat, count]) => ({ cat, count, ...CATEGORY_META[cat], color: getCategoryColor(cat, palette) }));
   const total = Math.max(1, variants.length);
 
   // Stacked horizontal bar

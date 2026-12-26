@@ -2,14 +2,37 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { OzlVcfReader, type QueryTelemetry, type StreamName, type VariantColumnarBatch } from '@ozl/vcf';
 import {
   AlleleFrequencySpectrum,
+  GeneExonTrack,
   VariantLollipopTrack,
   extractVisualVariants,
   filterVisualVariants,
+  parseGff3GeneModels,
   type AfBucketId,
+  type GeneModel,
+  type ImpactCategory,
+  type OzlFigureView,
+  type OzlViewsConfig,
+  type PaletteMode,
   type VisualVariant,
 } from '@ozl/vcf-widgets';
+import { ShareForPaperDrawer } from '../components/ShareForPaperDrawer';
 
-function parseOpenHashParams(): { url?: string; start?: number; end?: number } {
+interface OpenHashParams {
+  url?: string;
+  start?: number;
+  end?: number;
+  passOnly?: boolean;
+  af?: AfBucketId;
+  cat?: ImpactCategory | 'all';
+  palette?: PaletteMode;
+  title?: string;
+  caption?: string;
+  gff3?: string;
+  views?: string;
+  hfToken?: string;
+}
+
+function parseOpenHashParams(): OpenHashParams {
   if (typeof window === 'undefined') return {};
   const hash = window.location.hash;
   const qIdx = hash.indexOf('?');
@@ -20,10 +43,20 @@ function parseOpenHashParams(): { url?: string; start?: number; end?: number } {
   const rawEnd = sp.get('end');
   const start = rawStart ? parseInt(rawStart, 10) : undefined;
   const end = rawEnd ? parseInt(rawEnd, 10) : undefined;
+  const paletteRaw = sp.get('palette');
   return {
     url,
     start: start && Number.isFinite(start) && start > 0 ? start : undefined,
     end: end && Number.isFinite(end) && end > 0 ? end : undefined,
+    passOnly: sp.get('pass') === '1' || sp.get('pass') === 'true',
+    af: (sp.get('af') as AfBucketId | null) || undefined,
+    cat: (sp.get('cat') as ImpactCategory | 'all' | null) || undefined,
+    palette: paletteRaw === 'okabe-ito' ? 'okabe-ito' : undefined,
+    title: sp.get('title')?.trim() || undefined,
+    caption: sp.get('caption')?.trim() || undefined,
+    gff3: sp.get('gff3')?.trim() || undefined,
+    views: sp.get('views')?.trim() || undefined,
+    hfToken: sp.get('hfToken')?.trim() || sp.get('token')?.trim() || undefined,
   };
 }
 
@@ -130,8 +163,17 @@ export function CustomOzlViewer() {
   } | null>(null);
 
   const [copiedShare, setCopiedShare] = useState(false);
+  const [showSharePaper, setShowSharePaper] = useState(false);
   const [showVisuals, setShowVisuals] = useState(true);
   const [afBucket, setAfBucket] = useState<AfBucketId>('all');
+  const [category, setCategory] = useState<ImpactCategory | 'all'>('all');
+  const [passOnly, setPassOnly] = useState(false);
+  const [palette, setPalette] = useState<PaletteMode>('standard');
+  const [figureTitle, setFigureTitle] = useState<string>('');
+  const [figureCaption, setFigureCaption] = useState<string>('');
+  const [viewsConfig, setViewsConfig] = useState<OzlViewsConfig | null>(null);
+  const [customGene, setCustomGene] = useState<GeneModel | null>(null);
+  const [hfToken, setHfToken] = useState<string | undefined>(undefined);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -165,13 +207,17 @@ export function CustomOzlViewer() {
     label: string,
     defStart?: number,
     defEnd?: number,
-    defHotCols?: string[]
+    defHotCols?: string[],
+    tokenOverride?: string
   ) {
     setLoadingOpen(true);
     setError(null);
     setRsidNote(null);
     try {
-      const rdr = await OzlVcfReader.open(url, { wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm` });
+      const rdr = await OzlVcfReader.open(url, {
+        wasmUrl: `${import.meta.env.BASE_URL}ozl_dec.wasm`,
+        bearerToken: tokenOverride ?? hfToken,
+      });
       setReader(rdr);
       setActiveLabel(label);
       setUrlInput(url);
@@ -297,8 +343,72 @@ export function CustomOzlViewer() {
     }
   }
 
+  function applyOzlView(fv: OzlFigureView) {
+    setFigureTitle(fv.label);
+    setFigureCaption(fv.caption ?? '');
+    setPassOnly(Boolean(fv.passOnly));
+    setAfBucket(fv.afBucket ?? 'all');
+    setCategory(fv.category ?? 'all');
+    if (fv.palette) setPalette(fv.palette);
+    setStartPos(fv.start);
+    setEndPos(fv.end);
+    if (reader) void runQuery(reader, fv.start, fv.end, selectedHotCols);
+  }
+
   useEffect(() => {
     const deep = parseOpenHashParams();
+    if (deep.hfToken) setHfToken(deep.hfToken);
+    if (deep.passOnly) setPassOnly(true);
+    if (deep.af) setAfBucket(deep.af);
+    if (deep.cat) setCategory(deep.cat);
+    if (deep.palette) setPalette(deep.palette);
+    if (deep.title) setFigureTitle(deep.title);
+    if (deep.caption) setFigureCaption(deep.caption);
+
+    const authHeaders: Record<string, string> = deep.hfToken ? { Authorization: `Bearer ${deep.hfToken}` } : {};
+
+    if (deep.gff3) {
+      fetch(deep.gff3, { headers: authHeaders })
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((txt) => {
+          if (!txt) return;
+          const models = parseGff3GeneModels(txt);
+          if (models.length > 0) setCustomGene(models[0]);
+        })
+        .catch(() => {});
+    }
+
+    if (deep.views) {
+      fetch(deep.views, { headers: authHeaders })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((cfg: OzlViewsConfig | null) => {
+          if (!cfg || !Array.isArray(cfg.views) || cfg.views.length === 0) return;
+          setViewsConfig(cfg);
+          const v0 = cfg.views[0];
+          if (cfg.gff3Url && !deep.gff3) {
+            fetch(cfg.gff3Url, { headers: authHeaders })
+              .then((r) => (r.ok ? r.text() : ''))
+              .then((txt) => {
+                const models = txt ? parseGff3GeneModels(txt) : [];
+                if (models.length > 0) setCustomGene(models[0]);
+              })
+              .catch(() => {});
+          }
+          const targetUrl = deep.url ?? cfg.datasetUrl;
+          if (targetUrl) {
+            setFigureTitle(v0.label);
+            setFigureCaption(v0.caption ?? '');
+            setPassOnly(Boolean(v0.passOnly));
+            setAfBucket(v0.afBucket ?? 'all');
+            setCategory(v0.category ?? 'all');
+            if (v0.palette) setPalette(v0.palette);
+            void openUrl(targetUrl, cfg.title ?? targetUrl, v0.start, v0.end, undefined, deep.hfToken);
+          }
+        })
+        .catch(() => {});
+      if (!deep.url) return;
+    }
+
     if (deep.url) {
       const matched = builtins.find((b) => b.url === deep.url);
       void openUrl(
@@ -306,7 +416,8 @@ export function CustomOzlViewer() {
         matched?.label ?? deep.url,
         deep.start ?? matched?.defaultStart,
         deep.end ?? matched?.defaultEnd,
-        matched?.defaultHotCols
+        matched?.defaultHotCols,
+        deep.hfToken
       );
       return;
     }
@@ -327,8 +438,8 @@ export function CustomOzlViewer() {
     [batch]
   );
   const filteredVisual = useMemo(
-    () => filterVisualVariants(visualVariants, { afBucket }),
-    [visualVariants, afBucket]
+    () => filterVisualVariants(visualVariants, { afBucket, category, passOnly }),
+    [visualVariants, afBucket, category, passOnly]
   );
 
   function copyShareLink() {
@@ -346,14 +457,49 @@ export function CustomOzlViewer() {
     <div style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 20px 60px', color: '#0f172a' }}>
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>
-          Open any <code style={{ fontFamily: 'monospace', fontSize: 20 }}>.vcf.ozl</code> Container
+          {figureTitle || (
+            <>
+              Open any <code style={{ fontFamily: 'monospace', fontSize: 20 }}>.vcf.ozl</code> Container
+            </>
+          )}
         </h1>
         <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>
-          Zero-backend browser reader powered by <code>@ozl/vcf</code> (WASM + HTTP Range / local{' '}
-          <code>Blob.slice()</code>). Works on both multi-sample cohorts (skips <code>FORMAT/GT</code>) and
-          sites-only reference VCFs like ClinVar &amp; gnomAD v4.1 (skips cold <code>INFO</code> QC histograms).
+          {figureCaption || (
+            <>
+              Zero-backend browser reader powered by <code>@ozl/vcf</code> (WASM + single-range HTTP GET / local{' '}
+              <code>Blob.slice()</code>). Works on multi-sample cohorts (skips <code>FORMAT/GT</code>), non-human pan-genomes,
+              and sites-only VCFs like ClinVar &amp; gnomAD v4.1 (skips cold <code>INFO</code>).
+            </>
+          )}
         </p>
       </div>
+
+      {/* Curated ozl-views.json Figure Tabs when loaded via ?views=... */}
+      {viewsConfig && viewsConfig.views.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#475569' }}>
+            {viewsConfig.title ?? 'Paper Figure Views'}:
+          </span>
+          {viewsConfig.views.map((fv) => (
+            <button
+              key={fv.id}
+              onClick={() => applyOzlView(fv)}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 99,
+                border: figureTitle === fv.label ? '1.5px solid #2563eb' : '1px solid #cbd5e1',
+                background: figureTitle === fv.label ? '#eff6ff' : '#ffffff',
+                color: figureTitle === fv.label ? '#1d4ed8' : '#334155',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {fv.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 3 Built-in Dual-Dataset Packs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12, marginBottom: 16 }}>
@@ -417,7 +563,7 @@ export function CustomOzlViewer() {
           type="text"
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
-          placeholder="https://bucket.example.com/chr21.vcf.ozl"
+          placeholder="https://huggingface.co/datasets/<org>/<repo>/resolve/<commit_sha>/chr.vcf.ozl"
           style={{
             flex: '1 1 360px',
             padding: '8px 10px',
@@ -461,6 +607,22 @@ export function CustomOzlViewer() {
         >
           {copiedShare ? 'Link Copied ✓' : 'Copy Share Link'}
         </button>
+        <button
+          onClick={() => setShowSharePaper((x) => !x)}
+          disabled={!reader}
+          style={{
+            padding: '8px 12px',
+            borderRadius: 6,
+            border: '1px solid #7c3aed',
+            background: showSharePaper ? '#6d28d9' : '#f5f3ff',
+            color: showSharePaper ? '#fff' : '#6d28d9',
+            fontWeight: 600,
+            fontSize: 13,
+            cursor: 'pointer',
+          }}
+        >
+          Share for Paper
+        </button>
         <input
           ref={fileInputRef}
           type="file"
@@ -487,11 +649,31 @@ export function CustomOzlViewer() {
           Browse / Drop Local .vcf.ozl
         </button>
         <div style={{ flex: '1 0 100%', fontSize: 11.5, color: '#64748b' }}>
-          Zero-backend sharing: host any <code>.vcf.ozl</code> on{' '}
-          <strong>Hugging Face Datasets</strong>, <strong>Zenodo</strong>, or <strong>Cloudflare R2</strong> (CORS + HTTP
-          Range) and share a direct <code>#/open?url=...&amp;start=...&amp;end=...</code> link.
+          Zero-backend paper sharing: host any <code>.vcf.ozl</code> on{' '}
+          <strong>Hugging Face Datasets</strong> (mints a free <strong>DataCite DOI</strong> per revision; pin{' '}
+          <code>/resolve/&lt;commit_sha&gt;/</code>) or <strong>Cloudflare R2</strong> (CORS + single-range GET). Supports{' '}
+          <code>?gff3=</code>, <code>?views=</code>, and private reviewer tokens via <code>&amp;hfToken=</code>.
         </div>
       </div>
+
+      {showSharePaper && reader && (
+        <ShareForPaperDrawer
+          sourceUrl={reader.url}
+          contig={reader.header.contig}
+          start={startPos}
+          end={endPos}
+          containerVersion={reader.version}
+          numSamples={reader.header.num_samples}
+          fileSizeBytes={reader.fileSize}
+          passOnly={passOnly}
+          afBucket={afBucket}
+          category={category}
+          palette={palette}
+          figureTitle={figureTitle || activeLabel}
+          figureCaption={figureCaption}
+          onClose={() => setShowSharePaper(false)}
+        />
+      )}
 
       {error && (
         <div
@@ -868,33 +1050,53 @@ export function CustomOzlViewer() {
                 </div>
               </div>
               {showVisuals && (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(0, 2fr) minmax(260px, 1fr)',
-                    gap: 12,
-                    padding: 12,
-                    alignItems: 'start',
-                  }}
-                >
-                  <VariantLollipopTrack
-                    variants={filteredVisual}
-                    regionStart={startPos}
-                    regionEnd={endPos}
-                    selectedPos={selectedIdx !== null ? batch.pos[selectedIdx] : null}
-                    height={155}
-                    onSelectVariant={(v) => void handleInspectRow(v.index)}
-                    onBrushRange={(ns, ne) => {
-                      setStartPos(ns);
-                      setEndPos(ne);
-                      void runQuery(reader, ns, ne, selectedHotCols);
+                <div style={{ padding: 12 }}>
+                  {customGene && (
+                    <div style={{ marginBottom: 8 }}>
+                      <GeneExonTrack
+                        gene={customGene}
+                        regionStart={startPos}
+                        regionEnd={endPos}
+                        height={46}
+                        onSelectExon={(es, ee) => {
+                          const pad = Math.max(400, Math.round((ee - es) * 0.25));
+                          const ns = Math.max(1, es - pad);
+                          const ne = ee + pad;
+                          setStartPos(ns);
+                          setEndPos(ne);
+                          void runQuery(reader, ns, ne, selectedHotCols);
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 2fr) minmax(260px, 1fr)',
+                      gap: 12,
+                      alignItems: 'start',
                     }}
-                  />
-                  <AlleleFrequencySpectrum
-                    variants={visualVariants}
-                    activeBucket={afBucket}
-                    onSelectBucket={setAfBucket}
-                  />
+                  >
+                    <VariantLollipopTrack
+                      variants={filteredVisual}
+                      regionStart={startPos}
+                      regionEnd={endPos}
+                      selectedPos={selectedIdx !== null ? batch.pos[selectedIdx] : null}
+                      height={155}
+                      palette={palette}
+                      onSelectVariant={(v) => void handleInspectRow(v.index)}
+                      onBrushRange={(ns, ne) => {
+                        setStartPos(ns);
+                        setEndPos(ne);
+                        void runQuery(reader, ns, ne, selectedHotCols);
+                      }}
+                    />
+                    <AlleleFrequencySpectrum
+                      variants={visualVariants}
+                      activeBucket={afBucket}
+                      onSelectBucket={setAfBucket}
+                    />
+                  </div>
                 </div>
               )}
             </div>

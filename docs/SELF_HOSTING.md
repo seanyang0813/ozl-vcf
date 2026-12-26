@@ -1,80 +1,50 @@
-# Self-Hosting `.vcf.ozl` & Public Genomic "Basemaps"
+# Publishing Interactive Paper Figures & Self-Hosting `.vcf.ozl`
 
-A `.vcf.ozl` file is a **single static asset** (just like a `.pmtiles` map or `.mp4` video). You never need Postgres, Elasticsearch, Hail, or a custom backend server to publish an interactive genome browser.
+A `.vcf.ozl` file is a **single static asset** (like a `.pmtiles` map). Publish non-human pan-genomes (plants, crops, pathogens, model organisms, ancient DNA) or human summary/method callsets directly from **Hugging Face Datasets (with a free DataCite DOI)** or **Cloudflare R2** — zero backend servers, zero database bills, zero vendor lock-in.
 
 ---
 
-## Step 1: Install `ozl-vcf` & Pack Your VCF
+## 1-Command Paper Publish (Pack → Hugging Face → Pinned SHA + DataCite DOI)
 
 ```bash
-# 1-command install (Linux x86_64 or macOS arm64 prebuilt binary)
+# 1. Install prebuilt ozl-vcf CLI (Linux x86_64 or macOS arm64)
 curl -fsSL https://raw.githubusercontent.com/seanyang0813/ozl-vcf/main/scripts/install.sh | sh
 
-# Pack a multi-sample cohort (skips 99% FORMAT/GT on pan)
-ozl-vcf pack cohort_chr17.vcf.gz -o cohort_chr17.vcf.ozl --chunk-size 3072 --bloom-shards 16 --threads 4
-
-# OR pack a sites-only reference VCF like ClinVar or gnomAD (skips 97% cold INFO QC histograms)
-ozl-vcf pack clinvar_chr17.vcf.gz -o clinvar_chr17.vcf.ozl \
-  --chunk-size 4096 --bloom-shards 16 --threads 4 \
-  --hot-info "CLNSIG,CLNREVSTAT,CLNDN,GENEINFO,MC,CLNVC,RS"
+# 2. Pack, compute SHA-256 provenance, generate ozl-views.json + HF Dataset Card, upload & pin commit SHA:
+node scripts/ozl-vcf-publish.mjs my_cohort.vcf.gz \
+  --repo <your-org>/<your-dataset> \
+  --title "Fig. 2 — Locus Variant Explorer" \
+  --gff3 ./genes.gff3 \
+  --start 100000 --end 350000 \
+  --upload
 ```
+
+### Important Manuscript Best Practices
+1. **Always pin the exact 40-character Hugging Face commit SHA** (`/resolve/<commit_sha>/cohort.vcf.ozl`, never `/resolve/main/`), so future repo edits can never silently mutate a published figure. Both `ozl-vcf-publish.mjs` and the UI's **Share for Paper** button resolve `main` → `<commit_sha>` automatically.
+2. **Mint a permanent DataCite DOI for free on Hugging Face:** In your Hugging Face Dataset repo, open **Settings → DOI** to mint a citable DataCite DOI per revision directly for your manuscript's *Data Availability* section.
+3. **Archive a Transferable Static Viewer Right Next to Your Data:** Copy [`templates/hf-static-space/`](../templates/hf-static-space/) into a free **Hugging Face Static Space** inside your own lab's HF org so your paper has zero dependency on any external domain.
+4. **Private Pre-Publication Peer Review:** Keep your HF Dataset private before acceptance and share a scoped read-only HF token in the URL hash fragment (`#...&hfToken=hf_...`) — hash fragments never hit server logs and let reviewers interact with embargoed figures safely.
+
+> **Why we do NOT recommend Zenodo for direct browser streaming (yet):** As of 2026, Zenodo's `/records/.../files/...` endpoint supports `Range` without CORS headers, while `/api/records/.../files/.../content` sends CORS without `Range` (`zenodo/zenodo#2593`), blocking zero-backend browser streaming. Use **Hugging Face Datasets** (which supports single-range GET + CORS + free DataCite DOIs) or **Cloudflare R2** instead.
 
 ---
 
-## Step 2: Choose Your \$0–\$2/mo Static Host
+## Alternative Static Hosts
 
-### Option A — Hugging Face Datasets (`$0/mo`, Best for Public Academic Papers & Open Cohorts)
-Hugging Face Datasets natively serves `206 Partial Content` HTTP Range reads with `Access-Control-Allow-Origin: *` out of the box—zero CORS setup required.
+### Option A — Cloudflare R2 (`$0` Egress, ~`$0.015/GB/mo`, Best for High-Traffic Portals & Commercial Sites)
+Cloudflare R2 includes 10 GB storage + 10M Class B Range reads/month free and `$0` egress.
 
-```bash
-# Upload your public .vcf.ozl to a Hugging Face Dataset repo
-pip install -U huggingface_hub
-hf upload <your-org>/<your-dataset> cohort_chr17.vcf.ozl cohort_chr17.vcf.ozl --repo-type dataset
-```
-
-Then share a direct zero-backend browser link:
-```text
-https://ozl-vcf-demo-1062625120557.us-west1.run.app/#/open?url=https://huggingface.co/datasets/<your-org>/<your-dataset>/resolve/main/cohort_chr17.vcf.ozl&start=41196312&end=41277500
-```
-
-> **Note:** Only upload **public, de-identified / summary** research datasets to Hugging Face. Never upload private patient/HIPAA data to public repos, and use Cloudflare R2 / S3 for commercial high-QPS apps.
-
----
-
-### Option B — Cloudflare R2 (`$0` Egress, ~`$0.015/GB/mo`, Best for High-Traffic Portals & Commercial Sites)
-Cloudflare R2 has **zero bandwidth egress fees** plus a generous free tier (10 GB storage + 10M Class B Range reads/month free).
-
-1. Create a public R2 bucket (or custom domain) and apply [deploy/r2-cors.json](../deploy/r2-cors.json):
-   ```json
-   [
-     {
-       "AllowedOrigins": ["*"],
-       "AllowedMethods": ["GET", "HEAD"],
-       "AllowedHeaders": ["Range"],
-       "ExposeHeaders": ["Content-Range", "Content-Length", "Accept-Ranges"],
-       "MaxAgeSeconds": 86400
-     }
-   ]
-   ```
-2. Upload via `wrangler` or `rclone`:
+1. Apply [deploy/r2-cors.json](../deploy/r2-cors.json) (`GET`/`HEAD`, `AllowedHeaders: ["Range"]`, `ExposeHeaders: ["Content-Range", "Content-Length", "Accept-Ranges"]`).
+2. Upload:
    ```bash
-   wrangler r2 object put my-genomics-bucket/cohort_chr17.vcf.ozl --file cohort_chr17.vcf.ozl --content-type application/octet-stream
+   wrangler r2 object put my-genomics-bucket/cohort.vcf.ozl --file cohort.vcf.ozl --content-type application/octet-stream
    ```
-3. Point `@ozl/vcf`, `@ozl/vcf-widgets`, or `#/open?url=https://<your-r2-domain>/cohort_chr17.vcf.ozl` directly at the file.
+3. Point the permanent GitHub Pages viewer (`https://seanyang0813.github.io/ozl-vcf/#/open?url=...`) or `@ozl/vcf-widgets` directly at your R2 URL.
+
+### Option B — Zero-Upload Local / Air-Gapped Clinical Inspection (`$0`, Zero PHI Leaves Laptop)
+Individual-level human clinical VCFs under IRB/HIPAA/dbGaP controls must **never** go on public Hugging Face repos. Instead, open [Visual Studio](https://seanyang0813.github.io/ozl-vcf/#/studio) (or host `web/dist/` offline on your hospital intranet) and drag-and-drop your local `.vcf.ozl` + `.gff3` — `OzlVcfReader.openFile(file)` reads byte slices locally via `Blob.slice()` with zero upload.
 
 ---
 
-### Option C — AWS S3 + CloudFront or Google Cloud Storage
-Any S3/GCS bucket works identically as long as CORS allows `GET`/`HEAD`, permits the `Range` request header, and exposes `Content-Range` and `Content-Length`. Because `.vcf.ozl` cuts wire bytes by **6×–94×** vs `bgzip+tabix`, even billed CloudFront egress drops from ~\$0.42–\$3.30 per 1,000 queries to **\$0.007–\$0.036 per 1,000 queries**.
-
----
-
-### Option D — Zero-Upload Local / Air-Gapped Clinical Inspection (`$0`, Zero PHI Leaves Laptop)
-For private hospital/clinical cohorts that cannot touch any cloud bucket:
-1. Open [Visual Studio](https://ozl-vcf-demo-1062625120557.us-west1.run.app/#/studio) or [Open .vcf.ozl](https://ozl-vcf-demo-1062625120557.us-west1.run.app/#/open) (or run the static `web/dist/` bundle completely offline).
-2. Drag and drop your local `.vcf.ozl` file — `OzlVcfReader.openFile(file)` reads byte ranges directly from local disk via `Blob.slice()`. **Zero bytes are uploaded.**
-
----
-
-## Automated Public "Genomic Basemaps"
-Like Protomaps' daily OpenStreetMap `.pmtiles` builds, [`.github/workflows/build-clinvar-basemap.yml`](../.github/workflows/build-clinvar-basemap.yml) demonstrates how to automatically pull NCBI's weekly ClinVar GRCh38 VCF, pack it into `OZLVCF03` with clinical Hot `INFO` sub-streams, and publish a ready-to-stream `.vcf.ozl` artifact with zero manual work.
+## Automated Weekly Public Reference Builds ("Genomic Basemaps")
+See [`.github/workflows/build-clinvar-basemap.yml`](../.github/workflows/build-clinvar-basemap.yml) for a turnkey GitHub Actions pipeline that automatically downloads NCBI's weekly ClinVar GRCh38 VCF and packs an `OZLVCF03` reference file.

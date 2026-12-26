@@ -145,7 +145,7 @@ export function CostCalculator() {
           </h3>
         </div>
         <span style={{ fontSize: 12, color: '#94a3b8' }}>
-          Zero lock-in · works on R2, S3, GCS, Hugging Face, or Zenodo
+          Zero lock-in · works on Cloudflare R2, S3, GCS, or Hugging Face Datasets (with DataCite DOI)
         </span>
       </div>
 
@@ -276,7 +276,7 @@ export function CostCalculator() {
             $1,000–$5,000+<span style={{ fontSize: 12, fontWeight: 500 }}>/mo</span>
           </div>
           <div style={{ fontSize: 11.5, color: '#d6d3d1' }}>
-            Always-on cluster + ETL pipeline · Public academic HF/Zenodo = <strong>$0/mo</strong>
+            Always-on cluster + ETL pipeline · Public HF Datasets (with DataCite DOI) = <strong>$0/mo</strong>
           </div>
         </div>
       </div>

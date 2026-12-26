@@ -11,6 +11,7 @@ import {
   renderVariantLollipop,
 } from './svg-renderers.js';
 import type { AfBucketId, GeneModel, ImpactCategory, VisualVariant } from './types.js';
+import type { PaletteMode } from './paper-tools.js';
 
 export function VariantLollipopTrack(props: {
   variants: VisualVariant[];
@@ -18,6 +19,7 @@ export function VariantLollipopTrack(props: {
   regionEnd: number;
   selectedPos?: number | null;
   height?: number;
+  palette?: PaletteMode;
   onSelectVariant?: (v: VisualVariant) => void;
   onBrushRange?: (start: number, end: number) => void;
 }) {
@@ -25,7 +27,7 @@ export function VariantLollipopTrack(props: {
   useEffect(() => {
     if (!ref.current) return;
     renderVariantLollipop(ref.current, props);
-  }, [props.variants, props.regionStart, props.regionEnd, props.selectedPos, props.height, props.onSelectVariant, props.onBrushRange]);
+  }, [props.variants, props.regionStart, props.regionEnd, props.selectedPos, props.height, props.palette, props.onSelectVariant, props.onBrushRange]);
   return <div ref={ref} style={{ width: '100%' }} />;
 }
 
@@ -90,13 +92,14 @@ export function AlleleFrequencySpectrum(props: {
 export function ConsequenceBreakdownBar(props: {
   variants: VisualVariant[];
   activeCategory: ImpactCategory | 'all';
+  palette?: PaletteMode;
   onSelectCategory?: (cat: ImpactCategory | 'all') => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!ref.current) return;
     renderConsequenceBar(ref.current, props);
-  }, [props.variants, props.activeCategory, props.onSelectCategory]);
+  }, [props.variants, props.activeCategory, props.palette, props.onSelectCategory]);
   return <div ref={ref} style={{ width: '100%' }} />;
 }
 

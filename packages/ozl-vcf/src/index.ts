@@ -1,4 +1,4 @@
-export { OzlVcfReader } from './reader.js';
+export { OzlVcfReader, resolveHuggingFaceCommitUrl } from './reader.js';
 export { OzlWasmDecoder, getSharedDecoder } from './wasm.js';
 export { probeAllChunkBlooms, probeBloomShard, getBloomShardIndex, murmur3_32 } from './bloom.js';
 export {

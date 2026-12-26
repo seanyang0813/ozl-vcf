@@ -41,6 +41,49 @@ function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
+function buildRangeHeaders(rangeValue: string, bearerToken?: string): Record<string, string> {
+  // Always keep public requests strictly to a single CORS-safelisted Range GET header
+  // (never HEAD, never multi-range, no Cache-Control/Pragma) for Hugging Face Xet & Safari compatibility.
+  if (bearerToken) {
+    return { Range: rangeValue, Authorization: `Bearer ${bearerToken}` };
+  }
+  return { Range: rangeValue };
+}
+
+/**
+ * Resolves a mutable Hugging Face dataset URL (/resolve/main/...) to an immutable
+ * 40-character commit SHA URL (/resolve/<sha>/...) for permanent peer-reviewed paper links.
+ */
+export async function resolveHuggingFaceCommitUrl(
+  url: string,
+  bearerToken?: string
+): Promise<{ pinnedUrl: string; commitSha?: string; datasetRepo?: string; alreadyPinned: boolean }> {
+  const m = /^https:\/\/huggingface\.co\/datasets\/([^/]+\/[^/]+)\/resolve\/([^/]+)\/(.+)$/.exec(url.trim());
+  if (!m) return { pinnedUrl: url, alreadyPinned: false };
+  const [, repo, rev, filePath] = m;
+  if (/^[0-9a-f]{40}$/i.test(rev)) {
+    return { pinnedUrl: url, commitSha: rev, datasetRepo: repo, alreadyPinned: true };
+  }
+  try {
+    const headers: Record<string, string> = {};
+    if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+    const res = await fetch(`https://huggingface.co/api/datasets/${repo}/revision/${encodeURIComponent(rev)}`, { headers });
+    if (!res.ok) return { pinnedUrl: url, datasetRepo: repo, alreadyPinned: false };
+    const data = (await res.json()) as { sha?: string };
+    if (data.sha && /^[0-9a-f]{40}$/i.test(data.sha)) {
+      return {
+        pinnedUrl: `https://huggingface.co/datasets/${repo}/resolve/${data.sha}/${filePath}`,
+        commitSha: data.sha,
+        datasetRepo: repo,
+        alreadyPinned: false,
+      };
+    }
+  } catch {
+    // fallback to original URL if offline or blocked
+  }
+  return { pinnedUrl: url, datasetRepo: repo, alreadyPinned: false };
+}
+
 export class OzlVcfReader {
   readonly url: string;
   readonly version: 1 | 2 | 3;
@@ -51,6 +94,7 @@ export class OzlVcfReader {
 
   private readonly fetchFn: typeof globalThis.fetch;
   private readonly cacheMode: RequestCache;
+  private readonly bearerToken?: string;
   private readonly decoder: OzlWasmDecoder;
   private readonly maxCachedFrames: number;
   private bloomRawV1: Uint8Array | null = null;
@@ -68,7 +112,8 @@ export class OzlVcfReader {
     fetchFn: typeof globalThis.fetch,
     cacheMode: RequestCache,
     decoder: OzlWasmDecoder,
-    maxCachedFrames: number
+    maxCachedFrames: number,
+    bearerToken?: string
   ) {
     this.url = url;
     this.version = version;
@@ -80,6 +125,7 @@ export class OzlVcfReader {
     this.cacheMode = cacheMode;
     this.decoder = decoder;
     this.maxCachedFrames = maxCachedFrames;
+    this.bearerToken = bearerToken;
   }
 
   /**
@@ -123,11 +169,14 @@ export class OzlVcfReader {
     options: OzlVcfOpenOptions = {}
   ): Promise<OzlVcfReader> {
     const fetchFn = options.fetch ?? globalThis.fetch.bind(globalThis);
-    const cacheMode: RequestCache = options.cacheMode ?? 'no-store';
+    // Default to 'default' (not 'no-store') so public single-Range GETs never emit
+    // non-safelisted Cache-Control/Pragma headers that break Hugging Face Xet CORS bridges.
+    const cacheMode: RequestCache = options.cacheMode ?? 'default';
+    const bearerToken = options.bearerToken?.trim() || undefined;
     const decoderPromise = getSharedDecoder(options.wasmUrl);
 
     const initRes = await fetchFn(url, {
-      headers: { Range: 'bytes=0-65535' },
+      headers: buildRangeHeaders('bytes=0-65535', bearerToken),
       cache: cacheMode,
     });
     if (!initRes.ok && initRes.status !== 206) {
@@ -164,7 +213,7 @@ export class OzlVcfReader {
       headerBytes = initBuf.subarray(16, 16 + headerLen);
     } else {
       const hdrRes = await fetchFn(url, {
-        headers: { Range: `bytes=16-${16 + headerLen - 1}` },
+        headers: buildRangeHeaders(`bytes=16-${16 + headerLen - 1}`, bearerToken),
         cache: cacheMode,
       });
       if (!hdrRes.ok && hdrRes.status !== 206) {
@@ -178,7 +227,7 @@ export class OzlVcfReader {
     const idxStart = header.index_offset;
     const idxEnd = idxStart + header.index_len - 1;
     const idxRes = await fetchFn(url, {
-      headers: { Range: `bytes=${idxStart}-${idxEnd}` },
+      headers: buildRangeHeaders(`bytes=${idxStart}-${idxEnd}`, bearerToken),
       cache: cacheMode,
     });
     if (!idxRes.ok && idxRes.status !== 206) {
@@ -226,7 +275,8 @@ export class OzlVcfReader {
       fetchFn,
       cacheMode,
       decoder,
-      options.maxCachedChunks ?? 256
+      options.maxCachedChunks ?? 256,
+      bearerToken
     );
   }
 
@@ -263,13 +313,17 @@ export class OzlVcfReader {
   ): Promise<Uint8Array> {
     const t0 = nowMs();
     const res = await this.fetchFn(this.url, {
-      headers: { Range: `bytes=${start}-${endExclusive - 1}` },
+      headers: buildRangeHeaders(`bytes=${start}-${endExclusive - 1}`, this.bearerToken),
       cache: this.cacheMode,
     });
     if (!res.ok && res.status !== 206) {
       throw new Error(`HTTP ${res.status} fetching range ${start}-${endExclusive - 1}`);
     }
-    const buf = new Uint8Array(await res.arrayBuffer());
+    let buf = new Uint8Array(await res.arrayBuffer());
+    const expectedLen = endExclusive - start;
+    if (res.status === 200 && buf.byteLength > expectedLen && start + expectedLen <= buf.byteLength) {
+      buf = buf.subarray(start, endExclusive);
+    }
     telemetry.fetchMs += nowMs() - t0;
     telemetry.httpRequests += 1;
     telemetry.bytesTransferred += buf.byteLength;

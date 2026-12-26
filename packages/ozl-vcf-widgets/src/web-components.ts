@@ -15,11 +15,14 @@ import {
   type VisualVariant,
 } from './types.js';
 
+const BaseHTMLElement: typeof HTMLElement =
+  typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
+
 /**
  * Zero-dependency Web Component:
  *   <ozl-lollipop src="https://.../clinvar_chr17.vcf.ozl" start="41196312" end="41277500" wasm-url="/ozl_dec.wasm"></ozl-lollipop>
  */
-export class OzlLollipopElement extends HTMLElement {
+export class OzlLollipopElement extends BaseHTMLElement {
   static observedAttributes = ['src', 'start', 'end', 'wasm-url'];
   private variants: VisualVariant[] = [];
 
@@ -87,7 +90,7 @@ export class OzlLollipopElement extends HTMLElement {
   }
 }
 
-export class OzlExonTrackElement extends HTMLElement {
+export class OzlExonTrackElement extends BaseHTMLElement {
   set data(opts: { gene: GeneModel; regionStart: number; regionEnd: number; height?: number }) {
     renderExonTrack(this, {
       ...opts,
@@ -98,7 +101,7 @@ export class OzlExonTrackElement extends HTMLElement {
   }
 }
 
-export class OzlAfSpectrumElement extends HTMLElement {
+export class OzlAfSpectrumElement extends BaseHTMLElement {
   private active: AfBucketId = 'all';
   set data(opts: { variants: VisualVariant[]; activeBucket: AfBucketId }) {
     this.active = opts.activeBucket;
@@ -117,7 +120,7 @@ export class OzlAfSpectrumElement extends HTMLElement {
   }
 }
 
-export class OzlConsequenceBarElement extends HTMLElement {
+export class OzlConsequenceBarElement extends BaseHTMLElement {
   private active: ImpactCategory | 'all' = 'all';
   set data(opts: { variants: VisualVariant[]; activeCategory: ImpactCategory | 'all' }) {
     this.active = opts.activeCategory;
@@ -136,7 +139,7 @@ export class OzlConsequenceBarElement extends HTMLElement {
   }
 }
 
-export class OzlAncestryBarsElement extends HTMLElement {
+export class OzlAncestryBarsElement extends BaseHTMLElement {
   set variant(v: VisualVariant) {
     renderAncestryComparison(this, v);
   }
@@ -145,7 +148,7 @@ export class OzlAncestryBarsElement extends HTMLElement {
   }
 }
 
-export class OzlGenotypeStripElement extends HTMLElement {
+export class OzlGenotypeStripElement extends BaseHTMLElement {
   setGenotypes(contig: string, pos: number, gtStrings: string[], sampleNames: string[]): void {
     renderGenotypeCanvas(this, { contig, pos, gtStrings, sampleNames });
   }
