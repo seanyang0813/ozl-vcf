@@ -24,3 +24,13 @@ cloudrun-deploy/
 # Recorded videos (kept locally / in releases)
 demo/*.mp4
 demo/*.webm
+
+# Python & benchmark temp files
+__pycache__/
+*.pyc
+benchmark/_tmp_*/
+
+# OS / editor & internal review scratch files
+.DS_Store
+*.bak
+docs/*AI_Review*
