@@ -29,6 +29,12 @@ jobs:
           npm ci || npm install --no-audit --no-fund
           npm run build
 
+      - name: Build @vcfdrop/svg-core
+        working-directory: packages/svg-core
+        run: |
+          npm ci || npm install --no-audit --no-fund
+          npm run build
+
       - name: Build Web App
         working-directory: web
         run: |

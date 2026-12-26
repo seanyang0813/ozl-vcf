@@ -221,26 +221,6 @@ export function App() {
             Open URL / File
           </a>
           <a
-            href="#/compare"
-            className={`gn-nav-link ${isSideBySide ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('#/compare');
-            }}
-          >
-            vs gnomAD Live
-          </a>
-          <a
-            href="#/demo"
-            className={`gn-nav-link ${isDemo ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('#/demo');
-            }}
-          >
-            vs bgzip Race
-          </a>
-          <a
             href="#/explorer"
             className={`gn-nav-link ${isExplorer ? 'active' : ''}`}
             onClick={(e) => {
@@ -252,7 +232,7 @@ export function App() {
           </a>
           <a
             href="#/benchmarks"
-            className={`gn-nav-link ${view.section === 'benchmarks' ? 'active' : ''}`}
+            className={`gn-nav-link ${view.section === 'benchmarks' || isSideBySide || isDemo ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
               navigate('#/benchmarks');
@@ -297,19 +277,31 @@ export function App() {
               className={`bsn-btn ${view.sub === 'race' ? 'active' : ''}`}
               onClick={() => navigate('#/race')}
             >
-              1. 3-Way Live Race (bgzip vs Static vs Hybrid)
+              1. 3-Way Live Race
+            </button>
+            <button
+              className="bsn-btn"
+              onClick={() => navigate('#/demo')}
+            >
+              2. vs bgzip Race
+            </button>
+            <button
+              className="bsn-btn"
+              onClick={() => navigate('#/compare')}
+            >
+              3. vs gnomAD Live
             </button>
             <button
               className={`bsn-btn ${view.sub === 'xray' ? 'active' : ''}`}
               onClick={() => navigate('#/xray')}
             >
-              2. VCF X-Ray Classic (Split-Screen chr17)
+              4. VCF X-Ray Classic
             </button>
             <button
               className={`bsn-btn ${view.sub === 'deploy' ? 'active' : ''}`}
-              onClick={() => navigate('#/deploy')}
+              onClick={() => navigate('#/cost')}
             >
-              3. Static / Hybrid / Server &amp; CDP Charts
+              5. Hosting Cost &amp; Benchmarks
             </button>
           </div>
           {view.sub === 'race' && <ThreeWayRace />}

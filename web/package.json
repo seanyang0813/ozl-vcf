@@ -12,6 +12,7 @@
     "@gmod/tabix": "^3.13.2",
     "@ozl/vcf": "file:../packages/ozl-vcf",
     "@ozl/vcf-widgets": "file:../packages/ozl-vcf-widgets",
+    "@vcfdrop/svg-core": "file:../packages/svg-core",
     "buffer": "^6.0.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

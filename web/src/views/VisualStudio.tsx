@@ -38,8 +38,15 @@ import {
   type VisualVariant,
 } from '@ozl/vcf-widgets';
 import { ShareForPaperDrawer } from '../components/ShareForPaperDrawer';
+import { PublicationSvgPanel } from '../components/PublicationSvgPanel';
 import { LocalTabixVcfReader } from '../lib/localTabix';
 import { getDemoOrigin } from '../lib/demoOrigin';
+import {
+  listBuiltinGenes,
+  lookupCanonicalGene,
+  suggestSimilarGenes,
+  type AssemblyId,
+} from '@vcfdrop/svg-core';
 
 interface StudioPreset {
   id: 'gnomad' | 'clinvar' | '1kgp3';
@@ -317,6 +324,7 @@ export function VisualStudio() {
 
   const [showEmbed, setShowEmbed] = useState<boolean>(false);
   const [showSharePaper, setShowSharePaper] = useState<boolean>(false);
+  const [showSvgPanel, setShowSvgPanel] = useState<boolean>(false);
   const [embedTab, setEmbedTab] = useState<'html' | 'react'>('html');
   const [copiedEmbed, setCopiedEmbed] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -895,12 +903,31 @@ export function VisualStudio() {
     setEnsemblLoading(true);
     setError(null);
     try {
-      const model = await fetchEnsemblGeneModel(sym, ensemblAssembly);
+      // 1. Instant offline lookup in prebuilt canonical GRCh38 / GRCh37 / mm39 gene index
+      const builtin = lookupCanonicalGene(sym, ensemblAssembly);
+      let model: GeneModel;
+      let sourceNote: string;
+      if (builtin) {
+        model = {
+          symbol: builtin.symbol,
+          transcript: builtin.transcript,
+          assembly: builtin.assembly,
+          contig: builtin.contig,
+          strand: builtin.strand,
+          cdsStart: builtin.cdsStart,
+          cdsEnd: builtin.cdsEnd,
+          exons: builtin.exons,
+        };
+        sourceNote = 'prebuilt canonical index (instant, 0 network)';
+      } else {
+        model = await fetchEnsemblGeneModel(sym, ensemblAssembly);
+        sourceNote = 'live Ensembl REST';
+      }
       setActiveGene(model);
       setGff3Notice(
         `Loaded ${model.symbol} (${model.transcript}, ${model.assembly}, ${model.exons.length} exons${
           model.cdsStart !== undefined ? ', CDS+UTR + 55 bp NMD zone' : ''
-        }) live from Ensembl REST`
+        }) from ${sourceNote}`
       );
       // If a multi-GB local Tabix VCF is open, immediately seek via Blob.slice() to this gene!
       if (localTabix && model.contig && model.exons.length > 0) {
@@ -913,7 +940,9 @@ export function VisualStudio() {
         await runLocalTabixQuery(localTabix, model.contig, s, e, overlayEnabled ? effectiveClinvarOverlayUrl : undefined);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const suggestions = suggestSimilarGenes(sym, ensemblAssembly, 4);
+      const hint = suggestions.length > 0 ? ` Did you mean: ${suggestions.join(', ')}?` : '';
+      setError(`${err instanceof Error ? err.message : String(err)}${hint}`);
     } finally {
       setEnsemblLoading(false);
     }
@@ -1072,40 +1101,19 @@ export function VisualStudio() {
           >
             Load .gff3 Track
           </button>
-          <select
-            aria-label="Journal SVG Width Preset"
-            value={journalWidth}
-            onChange={(e) => setJournalWidth(e.target.value as JournalWidthPreset)}
-            title="Physical journal figure width for Illustrator/Inkscape SVG export"
-            style={{
-              padding: '5px 7px',
-              borderRadius: 7,
-              border: '1px solid #c4b5fd',
-              background: '#faf5ff',
-              color: '#5b21b6',
-              fontSize: 11.5,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            <option value="89mm">89 mm (1-col)</option>
-            <option value="136mm">136 mm (1.5-col)</option>
-            <option value="180mm">180 mm (2-col)</option>
-            <option value="screen">Screen (960px)</option>
-          </select>
           <button
-            onClick={handleExportSvg}
-            disabled={filteredVariants.length === 0}
-            title="Download Illustrator/Inkscape-editable vector SVG (physical mm width, semantic layers, zero rgba, 1D label de-collision)"
+            onClick={() => setShowSvgPanel((x) => !x)}
+            disabled={allVariants.length === 0}
+            title="Open Illustrator/Inkscape-clean Publication SVG panel (89mm / 136mm / 180mm, lollipop/density, compressed introns, live preview)"
             style={{
-              padding: '6px 10px',
+              padding: '6px 11px',
               borderRadius: 7,
               border: '1px solid #7c3aed',
-              background: '#f5f3ff',
-              color: '#6d28d9',
+              background: showSvgPanel ? '#7c3aed' : '#f5f3ff',
+              color: showSvgPanel ? '#ffffff' : '#6d28d9',
               fontSize: 12,
               fontWeight: 700,
-              cursor: filteredVariants.length === 0 ? 'not-allowed' : 'pointer',
+              cursor: allVariants.length === 0 ? 'not-allowed' : 'pointer',
             }}
           >
             Download Publication SVG
@@ -1176,51 +1184,126 @@ export function VisualStudio() {
         </div>
       </div>
 
-      {/* Dataset Preset Tabs */}
+      {/* Above-the-Fold Local VCF Dropzone (Zero Upload) + 3 Showcase Demo Pills */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: 10,
+          padding: '14px 16px',
+          borderRadius: 10,
+          border: dragOver ? '2px dashed #2563eb' : '1.5px dashed #94a3b8',
+          background: dragOver ? '#eff6ff' : '#f8fafc',
           marginBottom: 14,
         }}
       >
-        {presets.map((p) => {
-          const isActive = activeId === p.id;
-          return (
-            <button
-              key={p.id}
-              onClick={() => void openPreset(p)}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            marginBottom: 10,
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <span
               style={{
-                textAlign: 'left',
-                padding: '10px 13px',
-                borderRadius: 8,
-                border: isActive ? '2px solid #2563eb' : '1px solid #cbd5e1',
-                background: isActive ? '#eff6ff' : '#ffffff',
+                padding: '3px 9px',
+                borderRadius: 99,
+                background: '#dcfce7',
+                color: '#166534',
+                fontSize: 11.5,
+                fontWeight: 700,
+              }}
+            >
+              100% local in browser — 0 bytes uploaded
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>
+              Drop <code>.vcf.gz</code> (≤150 MB), paired <code>.vcf.gz</code> + <code>.tbi</code> (50 GB+ instant seek), optional{' '}
+              <code>.gff3</code>, or <code>.zvcf</code>
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 7,
+                border: 'none',
+                background: '#0f172a',
+                color: '#ffffff',
+                fontSize: 12,
+                fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-                <span style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>{p.label}</span>
-                <span
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    padding: '2px 7px',
-                    borderRadius: 99,
-                    background: p.badge.includes('OZLVCF03') ? '#dcfce7' : '#e0e7ff',
-                    color: p.badge.includes('OZLVCF03') ? '#166534' : '#3730a3',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {p.badge}
-                </span>
-              </div>
-              <div style={{ fontSize: 12, color: '#475569' }}>{p.subtitle}</div>
+              Choose Local VCF / .tbi
             </button>
-          );
-        })}
+            <button
+              onClick={() => gff3InputRef.current?.click()}
+              style={{
+                padding: '6px 10px',
+                borderRadius: 7,
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#334155',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              + Optional .gff3
+            </button>
+          </div>
+        </div>
+
+        {/* 3 Existing Showcase Demos as One-Click Pills Underneath */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: '#64748b' }}>Or try a live showcase:</span>
+          {presets.map((p) => {
+            const isActive = activeId === p.id;
+            return (
+              <button
+                key={p.id}
+                onClick={() => void openPreset(p)}
+                title={p.subtitle}
+                style={{
+                  padding: '4px 11px',
+                  borderRadius: 99,
+                  border: isActive ? '1.5px solid #2563eb' : '1px solid #cbd5e1',
+                  background: isActive ? '#eff6ff' : '#ffffff',
+                  color: isActive ? '#1d4ed8' : '#334155',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
+
+      {/* Publication SVG Export Panel (Direct @vcfdrop/svg-core, Byte-Identical to vcf-fig CLI) */}
+      {showSvgPanel && (reader || localVcf || localTabix) && (
+        <PublicationSvgPanel
+          contig={activeContig}
+          regionStart={region.start}
+          regionEnd={region.end}
+          assembly={
+            (activeGene?.assembly === 'GRCh38' || activeGene?.assembly === 'GRCh37' || activeGene?.assembly === 'mm39'
+              ? activeGene.assembly
+              : ensemblAssembly) as AssemblyId
+          }
+          variants={allVariants}
+          gene={activeGene}
+          defaultTitle={activeTitle}
+          defaultPassOnly={passOnly}
+          defaultSelectedPos={selected?.pos ?? null}
+          sourceLabel={localTabix?.fileName ?? localVcf?.fileName ?? `${activeId}.vcf.gz`}
+          onClose={() => setShowSvgPanel(false)}
+        />
+      )}
 
       {/* Collapsible Embed Snippet Card */}
       {showEmbed && (
@@ -1783,6 +1866,52 @@ export function VisualStudio() {
           )}
 
           {loading && <span style={{ color: '#93c5fd', fontWeight: 600 }}>Streaming Range…</span>}
+          {(reader || localVcf || localTabix) && (
+            <span style={{ display: 'inline-flex', gap: 4 }}>
+              <button
+                aria-label="Zoom In"
+                title="Zoom in 2x (mobile-friendly)"
+                onClick={() => {
+                  const mid = Math.round((region.start + region.end) / 2);
+                  const half = Math.max(500, Math.round((region.end - region.start) / 4));
+                  handleBrushRange(Math.max(1, mid - half), mid + half);
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: '1px solid #475569',
+                  background: '#1e293b',
+                  color: '#f8fafc',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                +
+              </button>
+              <button
+                aria-label="Zoom Out"
+                title="Zoom out 2x (mobile-friendly)"
+                onClick={() => {
+                  const mid = Math.round((region.start + region.end) / 2);
+                  const half = Math.round(region.end - region.start);
+                  handleBrushRange(Math.max(1, mid - half), mid + half);
+                }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: '1px solid #475569',
+                  background: '#1e293b',
+                  color: '#f8fafc',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                −
+              </button>
+            </span>
+          )}
           {isZoomed && (reader || localVcf || localTabix) && (
             <button
               onClick={() => {
@@ -1836,6 +1965,7 @@ export function VisualStudio() {
           background: '#ffffff',
           border: '1px solid #e2e8f0',
           marginBottom: 14,
+          touchAction: 'pan-x pan-y pinch-zoom',
         }}
       >
         <div
@@ -1852,32 +1982,40 @@ export function VisualStudio() {
           <span style={{ fontWeight: 700, color: '#0f172a' }}>
             {activeTitle} · Variant Lollipop Track{' '}
             <span style={{ fontWeight: 400, color: '#64748b' }}>
-              (Y = −log₁₀(AF), click an exon or drag to zoom)
+              (Y = −log₁₀(AF), click an exon, drag, or tap +/− to zoom)
             </span>
           </span>
 
-          {/* Live Ensembl REST Gene Track Lookup (any human gene on GRCh38/GRCh37) */}
+          {/* Universal Canonical Gene Track Lookup (Prebuilt GRCh38/GRCh37/mm39 + Ensembl REST fallback) */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void handleLookupEnsemblGene();
             }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}
           >
             <input
               type="text"
+              list="vcfdrop-canonical-genes"
               value={ensemblSymbol}
               onChange={(e) => setEnsemblSymbol(e.target.value)}
-              placeholder="Ensembl gene (e.g. TP53, APOE)"
-              aria-label="Ensembl gene symbol"
+              placeholder="Gene (e.g. BRCA1, TP53, APOE)"
+              aria-label="Canonical gene symbol"
               style={{
-                width: 170,
+                width: 185,
                 padding: '3px 7px',
                 borderRadius: 6,
                 border: '1px solid #cbd5e1',
                 fontSize: 11.5,
               }}
             />
+            <datalist id="vcfdrop-canonical-genes">
+              {listBuiltinGenes(ensemblAssembly).map((g) => (
+                <option key={g.symbol} value={g.symbol}>
+                  {g.symbol} ({g.contig}:{g.start.toLocaleString()}-{g.end.toLocaleString()})
+                </option>
+              ))}
+            </datalist>
             <select
               aria-label="Ensembl assembly"
               value={ensemblAssembly}

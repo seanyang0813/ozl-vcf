@@ -1,0 +1,16 @@
+{
+  "name": "@vcfdrop/vcf-fig",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Headless CLI for rendering Illustrator/Inkscape-clean publication SVGs and PNG previews from local VCF/VCF.gz+TBI/ZVCF files via @vcfdrop/svg-core",
+  "type": "module",
+  "bin": {
+    "vcf-fig": "./bin/vcf-fig.mjs"
+  },
+  "dependencies": {
+    "@gmod/tabix": "^3.13.2",
+    "@ozl/vcf": "file:../ozl-vcf",
+    "@resvg/resvg-js": "^2.6.2",
+    "@vcfdrop/svg-core": "file:../svg-core"
+  }
+}

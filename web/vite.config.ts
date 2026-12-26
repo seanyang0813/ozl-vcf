@@ -14,7 +14,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['@ozl/vcf', '@ozl/vcf-widgets'],
+    exclude: ['@ozl/vcf', '@ozl/vcf-widgets', '@vcfdrop/svg-core'],
   },
   build: {
     target: 'es2022',

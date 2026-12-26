@@ -14,6 +14,9 @@ packages/ozl-vcf/node_modules/
 web/dist/
 packages/ozl-vcf/dist/
 packages/ozl-vcf-widgets/dist/
+packages/svg-core/dist/
+packages/svg-core/node_modules/
+packages/vcf-fig/node_modules/
 
 # Cloud Run staging & local runtime files
 cloudrun-deploy/

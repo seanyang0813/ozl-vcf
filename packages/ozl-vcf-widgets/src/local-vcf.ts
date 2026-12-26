@@ -110,7 +110,7 @@ export function parseVcfLineToVisualVariant(
   const firstAlt = alt.split(',')[0];
   const isIndel = ref.length !== firstAlt.length || ref.length > 1 || firstAlt.length > 1;
 
-  let af = parseFirstNum(info.AF) ?? parseFirstNum(info.AF_grpmax) ?? parseFirstNum(info.AF_TGP);
+  let af = parseFirstNum(info.AF) ?? parseFirstNum(info.AF_grpmax) ?? parseFirstNum(info.AF_TGP) ?? parseFirstNum(info.AF_EXAC);
   const ac = parseFirstNum(info.AC);
   const an = parseFirstNum(info.AN);
 
@@ -146,7 +146,8 @@ export function parseVcfLineToVisualVariant(
 
   const clnsig = info.CLNSIG;
   const vepSummary = extractVepSummary(info.vep ?? info.CSQ ?? info.ANN);
-  const category = classifyVariant(clnsig, vepSummary);
+  const consequence = info.MC;
+  const category = classifyVariant(clnsig, vepSummary ?? consequence);
   const meta = CATEGORY_META[category];
 
   const afAfr = parseFirstNum(info.AF_afr ?? info.AFR_AF);
@@ -160,6 +161,7 @@ export function parseVcfLineToVisualVariant(
     index,
     contig,
     pos,
+    id: cols[2] && cols[2] !== '.' ? cols[2] : undefined,
     ref,
     alt,
     filter,
@@ -169,6 +171,7 @@ export function parseVcfLineToVisualVariant(
     nhomalt: parseFirstNum(info.nhomalt),
     grpmax: info.grpmax,
     vepSummary,
+    consequence,
     clnsig,
     geneInfo: info.GENEINFO,
     clndn: info.CLNDN,

@@ -14,6 +14,7 @@ export interface VisualVariant {
   index: number;
   contig: string;
   pos: number;
+  id?: string;
   ref: string;
   alt: string;
   filter: string;
@@ -23,6 +24,7 @@ export interface VisualVariant {
   nhomalt?: number;
   grpmax?: string;
   vepSummary?: string;
+  consequence?: string;
   clnsig?: string;
   geneInfo?: string;
   clndn?: string;

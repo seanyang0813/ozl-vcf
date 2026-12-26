@@ -28,6 +28,9 @@ jobs:
       - name: Build @ozl/vcf-widgets
         working-directory: packages/ozl-vcf-widgets
         run: npm install --no-audit --no-fund && npm run build
+      - name: Build @vcfdrop/svg-core
+        working-directory: packages/svg-core
+        run: npm install --no-audit --no-fund && npm run build
       - name: Build static web viewer
         working-directory: web
         run: npm install --no-audit --no-fund && npm run build
