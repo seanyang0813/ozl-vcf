@@ -5,6 +5,7 @@ import {
   type IconicRsId,
 } from './lib/hybridClient';
 import { GnomadExplorer, type ExplorerRoute } from './views/GnomadExplorer';
+import { GnomadSideBySide } from './views/GnomadSideBySide';
 import { LiveDemoHome } from './views/LiveDemoHome';
 import { CustomOzlViewer } from './views/CustomOzlViewer';
 import { ThreeWayRace } from './views/ThreeWayRace';
@@ -12,6 +13,7 @@ import { VcfXRayClassic } from './views/VcfXRayClassic';
 import { DeployAndBenchmarks } from './views/DeployAndBenchmarks';
 
 type AppView =
+  | { section: 'sidebyside' }
   | { section: 'demo' }
   | { section: 'explorer'; route: ExplorerRoute }
   | { section: 'open' }
@@ -23,9 +25,10 @@ function parseHash(): AppView {
     return { section: 'benchmarks', sub: 'xray' };
   }
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!raw || raw.toLowerCase() === 'demo') return { section: 'demo' };
+  if (!raw || raw.toLowerCase() === 'compare') return { section: 'sidebyside' };
 
   const lower = raw.toLowerCase();
+  if (lower === 'demo') return { section: 'demo' };
   if (lower === 'explorer') return { section: 'explorer', route: { kind: 'home' } };
   if (lower === 'open') return { section: 'open' };
   if (lower === 'benchmarks' || lower === 'race') return { section: 'benchmarks', sub: 'race' };
@@ -55,7 +58,7 @@ function parseHash(): AppView {
     const vid = decodeURIComponent(raw.slice(8)).trim();
     if (vid) return { section: 'explorer', route: { kind: 'variant', variantId: vid } };
   }
-  return { section: 'demo' };
+  return { section: 'sidebyside' };
 }
 
 export function App() {
@@ -151,13 +154,14 @@ export function App() {
     );
   }
 
+  const isSideBySide = view.section === 'sidebyside';
   const isDemo = view.section === 'demo';
   const isExplorer = view.section === 'explorer';
   const isOpen = view.section === 'open';
   const showNavSearch = isExplorer && view.route.kind !== 'home';
 
   return (
-    <div className={isDemo || isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
+    <div className={isSideBySide || isDemo || isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
       {/* Slim top header */}
       <header className="gn-navbar">
         <a
@@ -193,13 +197,23 @@ export function App() {
         <nav className="gn-nav-links">
           <a
             href="#/"
-            className={`gn-nav-link ${isDemo ? 'active' : ''}`}
+            className={`gn-nav-link ${isSideBySide ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
               navigate('#/');
             }}
           >
-            Live Demo
+            vs gnomAD Live
+          </a>
+          <a
+            href="#/demo"
+            className={`gn-nav-link ${isDemo ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#/demo');
+            }}
+          >
+            vs bgzip Race
           </a>
           <a
             href="#/explorer"
@@ -234,7 +248,11 @@ export function App() {
         </nav>
       </header>
 
-      {isDemo ? (
+      {isSideBySide ? (
+        <main className="gn-main">
+          <GnomadSideBySide onNavigate={navigate} />
+        </main>
+      ) : isDemo ? (
         <main className="gn-main">
           <LiveDemoHome onNavigate={navigate} />
         </main>
