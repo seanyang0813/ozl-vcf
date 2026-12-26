@@ -5,12 +5,14 @@ import {
   type IconicRsId,
 } from './lib/hybridClient';
 import { GnomadExplorer, type ExplorerRoute } from './views/GnomadExplorer';
+import { LiveDemoHome } from './views/LiveDemoHome';
 import { CustomOzlViewer } from './views/CustomOzlViewer';
 import { ThreeWayRace } from './views/ThreeWayRace';
 import { VcfXRayClassic } from './views/VcfXRayClassic';
 import { DeployAndBenchmarks } from './views/DeployAndBenchmarks';
 
 type AppView =
+  | { section: 'demo' }
   | { section: 'explorer'; route: ExplorerRoute }
   | { section: 'open' }
   | { section: 'benchmarks'; sub: 'race' | 'xray' | 'deploy' };
@@ -21,9 +23,10 @@ function parseHash(): AppView {
     return { section: 'benchmarks', sub: 'xray' };
   }
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
-  if (!raw) return { section: 'explorer', route: { kind: 'home' } };
+  if (!raw || raw.toLowerCase() === 'demo') return { section: 'demo' };
 
   const lower = raw.toLowerCase();
+  if (lower === 'explorer') return { section: 'explorer', route: { kind: 'home' } };
   if (lower === 'open') return { section: 'open' };
   if (lower === 'benchmarks' || lower === 'race') return { section: 'benchmarks', sub: 'race' };
   if (lower === 'xray') return { section: 'benchmarks', sub: 'xray' };
@@ -52,7 +55,7 @@ function parseHash(): AppView {
     const vid = decodeURIComponent(raw.slice(8)).trim();
     if (vid) return { section: 'explorer', route: { kind: 'variant', variantId: vid } };
   }
-  return { section: 'explorer', route: { kind: 'home' } };
+  return { section: 'demo' };
 }
 
 export function App() {
@@ -148,13 +151,14 @@ export function App() {
     );
   }
 
+  const isDemo = view.section === 'demo';
   const isExplorer = view.section === 'explorer';
   const isOpen = view.section === 'open';
   const showNavSearch = isExplorer && view.route.kind !== 'home';
 
   return (
-    <div className={isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
-      {/* Slim gnomAD-style top header */}
+    <div className={isDemo || isExplorer || isOpen ? 'gn-shell' : 'shell-root'}>
+      {/* Slim top header */}
       <header className="gn-navbar">
         <a
           href="#/"
@@ -189,10 +193,20 @@ export function App() {
         <nav className="gn-nav-links">
           <a
             href="#/"
-            className={`gn-nav-link ${isExplorer ? 'active' : ''}`}
+            className={`gn-nav-link ${isDemo ? 'active' : ''}`}
             onClick={(e) => {
               e.preventDefault();
               navigate('#/');
+            }}
+          >
+            Live Demo
+          </a>
+          <a
+            href="#/explorer"
+            className={`gn-nav-link ${isExplorer ? 'active' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('#/explorer');
             }}
           >
             Explorer
@@ -220,7 +234,11 @@ export function App() {
         </nav>
       </header>
 
-      {isExplorer ? (
+      {isDemo ? (
+        <main className="gn-main">
+          <LiveDemoHome onNavigate={navigate} />
+        </main>
+      ) : isExplorer ? (
         <main className="gn-main">
           <GnomadExplorer
             route={view.route}
