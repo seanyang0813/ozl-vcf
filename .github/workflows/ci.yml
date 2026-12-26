@@ -60,6 +60,7 @@ jobs:
             -DOPENZL_BUILD_ALL=OFF \
             -DOPENZL_BUILD_CPP=ON \
             -DOPENZL_BUILD_TOOLS=ON \
+            -DOPENZL_BUILD_LOGGER=ON \
             -DOPENZL_BUILD_TESTS=OFF \
             -DOPENZL_BUILD_BENCHMARKS=OFF \
             -DOPENZL_BUILD_CLI=OFF \

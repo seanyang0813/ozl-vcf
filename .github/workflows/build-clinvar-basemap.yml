@@ -42,7 +42,7 @@ jobs:
           git -C third_party/openzl checkout "${OPENZL_COMMIT}"
           cmake -S third_party/openzl -B packer/build-openzl -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DOPENZL_BUILD_ALL=OFF -DOPENZL_BUILD_CPP=ON \
-            -DOPENZL_BUILD_TOOLS=ON -DOPENZL_BUILD_TESTS=OFF -DOPENZL_BUILD_BENCHMARKS=OFF \
+            -DOPENZL_BUILD_TOOLS=ON -DOPENZL_BUILD_LOGGER=ON -DOPENZL_BUILD_TESTS=OFF -DOPENZL_BUILD_BENCHMARKS=OFF \
             -DOPENZL_BUILD_CLI=OFF -DOPENZL_BUILD_EXAMPLES=OFF -DOPENZL_BUILD_SHARED_LIBS=OFF
           cmake --build packer/build-openzl -j "$(nproc)"
           cmake -S packer -B packer/build -G Ninja -DCMAKE_BUILD_TYPE=Release
